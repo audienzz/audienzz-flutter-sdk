@@ -78,6 +78,14 @@ class BannerAd(
      * resumed on return without a new auction (`AudienzzAdViewHandler.keepsAdAcrossPages`).
      */
     private val keepsAdAcrossPages: Boolean = false,
+    /**
+     * Scroll-aware loading (lazy banners only): hold requests while the reader scrolls past the
+     * slot too fast to see it, drop a request whose slot left the prefetch zone before GAM is
+     * asked. Dart reports the scrolling through [setLoadGate], since the native view cannot see a
+     * Flutter scroll. Off unless the ad config turns it on.
+     */
+    private val scrollAwareLoading: Boolean = false,
+    private val scrollMinDwellMillis: Long = 1_000L,
 ) : Ad(), FullScreenCoverableAd {
     /**
      * GAM is sized from [adSizes], Prebid from this — the split the native remote banner makes.
@@ -491,6 +499,8 @@ class BannerAd(
             val handler = AudienzzAdViewHandler(adView, adUnit, requestContext)
             adViewHandler = handler
             handler.headerBiddingEnabled = headerBidding
+            handler.scrollAwareLoading = scrollAwareLoading
+            handler.scrollMinDwellMillis = scrollMinDwellMillis
             // A Flutter banner lives in the single FlutterActivity, so the native page coordinator
             // cannot tell one route's ads from another's by host identity. Tag the handler with the
             // route key reported to pageImpression so it matches by value instead — this is what
@@ -571,6 +581,11 @@ class BannerAd(
     private fun syncRefreshPause() {
         if (publisherPaused || fullScreenCovered) adViewHandler?.stopAutoRefresh()
         else adViewHandler?.resumeAutoRefresh()
+    }
+
+    /** What Dart sees of the reader's scrolling; see AudienzzAdViewHandler.setHostMotionState. */
+    fun setLoadGate(hold: Boolean, inZone: Boolean) {
+        adViewHandler?.setHostMotionState(hold = hold, inZone = inZone)
     }
 
     fun setViewportVisible(visible: Boolean) {

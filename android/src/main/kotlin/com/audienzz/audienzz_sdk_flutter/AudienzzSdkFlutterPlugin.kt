@@ -132,6 +132,9 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                     call.argument<Boolean>("includeFluid") ?: false,
                     // Absent from Dart unless on (gallery ads).
                     call.argument<Boolean>("keepsAdAcrossPages") ?: false,
+                    // Absent from Dart unless the ad config turns it on.
+                    call.argument<Boolean>("scrollAwareLoading") ?: false,
+                    (call.argument<Int>("scrollMinDwellMs") ?: 1_000).toLong(),
                 )
 
                 call.argument<String>("requestSlot")?.let {
@@ -257,6 +260,15 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
             "setAnchorCollapsed" -> {
                 val id = call.argument<Int>("anchorId")
                 if (id != null) anchorManager?.setCollapsed(id, call.argument<Boolean>("collapsed") == true)
+                result.success(null)
+            }
+
+            "setBannerLoadGate" -> {
+                val ad = adInstanceManager?.adFor(call.argument<Int>("adId")!!)
+                (ad as? BannerAd)?.setLoadGate(
+                    hold = call.argument<Boolean>("hold") == true,
+                    inZone = call.argument<Boolean>("inZone") == true,
+                )
                 result.success(null)
             }
 

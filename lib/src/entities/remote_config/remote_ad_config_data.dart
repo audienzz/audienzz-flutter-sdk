@@ -5,6 +5,8 @@ class RemoteAdConfigData {
     this.prefetchDistanceDp,
     this.lazyLoad,
     this.resizeToPrebidCreative,
+    this.scrollAwareLoading,
+    this.scrollMinDwellMs,
     this.stickyMaxHeight,
     this.stickyTopOffset,
     this.preloadDistancePages,
@@ -20,6 +22,8 @@ class RemoteAdConfigData {
       prefetchDistanceDp: json['prefetchDistanceDp'] as int?,
       lazyLoad: json['lazyLoad'] as bool?,
       resizeToPrebidCreative: json['resizeToPrebidCreative'] as bool?,
+      scrollAwareLoading: json['scrollAwareLoading'] as bool?,
+      scrollMinDwellMs: json['scrollMinDwellMs'] as int?,
       stickyMaxHeight: json['stickyMaxHeight'] as int?,
       stickyTopOffset: json['stickyTopOffset'] as int?,
       // Lenient: anything but a non-negative whole number is treated as absent
@@ -51,6 +55,16 @@ class RemoteAdConfigData {
   /// keeps GAM's size. `null` (absent) means on; `false` opts the placement
   /// out.
   final bool? resizeToPrebidCreative;
+
+  /// Scroll-aware loading: hold requests while the reader scrolls past the
+  /// slot too fast to see it, drop a request whose slot left the prefetch zone
+  /// before GAM is asked, and keep a delivered `AudienzzBanner` ad alive while
+  /// a list recycles its slot. Lazy banners only. `null` (absent) means off.
+  final bool? scrollAwareLoading;
+
+  /// Minimum time (ms) the slot must be able to stay on screen to be worth a
+  /// request while scroll-aware loading is on. `null` falls back to 1000.
+  final int? scrollMinDwellMs;
 
   /// Reserved height (dp/pt) for [AudienzzStickyAdWrapper].
   /// `null` falls back to the SDK default (600).
@@ -96,6 +110,9 @@ class RemoteAdConfigData {
         if (lazyLoad != null) 'lazyLoad': lazyLoad,
         if (resizeToPrebidCreative != null)
           'resizeToPrebidCreative': resizeToPrebidCreative,
+        if (scrollAwareLoading != null)
+          'scrollAwareLoading': scrollAwareLoading,
+        if (scrollMinDwellMs != null) 'scrollMinDwellMs': scrollMinDwellMs,
         if (stickyMaxHeight != null) 'stickyMaxHeight': stickyMaxHeight,
         if (stickyTopOffset != null) 'stickyTopOffset': stickyTopOffset,
         if (preloadDistancePages != null)

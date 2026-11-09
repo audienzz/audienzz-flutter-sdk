@@ -173,6 +173,37 @@ final class RunnerTests: XCTestCase {
         XCTAssertTrue(reports.isEmpty)
     }
 
+    /// Scroll-aware loading: the ad config setting reaches the native banner before createAd runs
+    /// its first lazy check, and is off for a banner that does not ask for it.
+    func testScrollAwareSettingReachesTheNativeBanner() throws {
+        func banner(scrollAware: Bool, id: NSNumber) -> FBannerAd {
+            FBannerAd(adUnitId: "/test", auConfigId: "test",
+                sizes: [FAdSize(width: 300, height: 250)], isAdaptiveSize: false, isLazyLoad: true,
+                smartRefresh: false, prefetchMarginPoints: 200, refreshTimeInterval: nil,
+                adFormat: .banner, apiParameters: [], videoProtocols: [], videoPlacement: .InBanner,
+                videoPlaybackMethods: [], videoBitrate: FVideoBitrate(min: 0, max: 0),
+                videoDuration: FVideoDuration(min: 0, max: 0), pbAdSlot: nil, gpId: nil,
+                customImpOrtbConfig: nil, pageKey: "route-1", rootViewController: UIViewController(),
+                adId: id, manager: manager, scrollAwareLoading: scrollAware, scrollMinDwellMillis: 800)
+        }
+        let on = banner(scrollAware: true, id: 61)
+        defer { on.dispose() }
+        on.pauseAutoRefresh()
+        on.load()
+        let native = try XCTUnwrap(on.auBannerView)
+        XCTAssertTrue(native.scrollAwareLoading)
+        XCTAssertEqual(native.scrollMinDwellMillis, 800)
+        // Dart's reports go to the host API; a hold then a release in range must be accepted.
+        on.setLoadGate(hold: true, inZone: true)
+        on.setLoadGate(hold: false, inZone: true)
+
+        let off = banner(scrollAware: false, id: 62)
+        defer { off.dispose() }
+        off.pauseAutoRefresh()
+        off.load()
+        XCTAssertFalse(try XCTUnwrap(off.auBannerView).scrollAwareLoading)
+    }
+
     func testAdaptiveGoogleRequestUsesMountedWidthAndRetainsNonzeroPlaceholder() throws {
         let host = UIViewController()
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))

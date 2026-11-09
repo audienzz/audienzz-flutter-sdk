@@ -74,6 +74,10 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
     private var renderedReported = false
     private let isLazyLoad: Bool
     private let smartRefresh: Bool
+    /// Scroll-aware loading (lazy banners only). Dart reports the scrolling through
+    /// `setLoadGate`, since UIKit cannot see a Flutter scroll. Off unless the ad config turns it on.
+    private let scrollAwareLoading: Bool
+    private let scrollMinDwellMillis: Int
     /// The viewport gate resolved by Dart. v2 is the directional rule; v1 is
     /// the legacy 20% threshold. Held here so this poll cannot resume a banner
     /// Dart's stricter rule has rejected, which is what made the public v2
@@ -253,6 +257,11 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         }
     }
 
+    /// What Dart sees of the reader's scrolling; see `AUBannerView.setHostMotionState`.
+    func setLoadGate(hold: Bool, inZone: Bool) {
+        auBannerView?.setHostMotionState(hold: hold, inZone: inZone)
+    }
+
     func setViewportVisible(_ visible: Bool) {
         isViewportPaused = !visible
         if !visible {
@@ -304,12 +313,16 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         resizeToPrebidCreative: Bool = true,
         includeFluid: Bool = false,
         keepsAdAcrossPages: Bool = false,
-        galleryMode: Bool = false
+        galleryMode: Bool = false,
+        scrollAwareLoading: Bool = false,
+        scrollMinDwellMillis: Int = 1_000
     ) {
         self.resizeToPrebidCreative = resizeToPrebidCreative
         self.includeFluid = includeFluid
         self.keepsAdAcrossPages = keepsAdAcrossPages
         self.galleryMode = galleryMode
+        self.scrollAwareLoading = scrollAwareLoading
+        self.scrollMinDwellMillis = scrollMinDwellMillis
         self.adUnitId = adUnitId
         self.sizes = sizes
         self.prebidSizes = prebidSizes
@@ -397,6 +410,9 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         // banner with no Prebid sizes turns it off. Must precede createAd, which starts the first load.
         auBannerView?.headerBiddingEnabled = headerBidding
         FSlotTargeting.apply(slotTargeting, to: auBannerView)
+        // Before createAd, which is where the first lazy check runs.
+        auBannerView?.scrollAwareLoading = scrollAwareLoading
+        auBannerView?.scrollMinDwellMillis = scrollMinDwellMillis
         // A Flutter banner lives in the single FlutterViewController, so the native page
         // coordinator cannot tell one route's ads from another's by host identity. Tag the view with
         // the route key reported to pageImpression so it matches by value instead — this is what

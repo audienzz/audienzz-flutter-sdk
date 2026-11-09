@@ -28,6 +28,18 @@
   `slotTargeting` and applied to the native ad before its first auction (GAM and Prebid). Takes
   effect with native SDKs that support per-slot key-values; older ones ignore it.
 
+- New: scroll-aware loading for lazy banners, off by default (ad config `scrollAwareLoading`,
+  `scrollMinDwellMs`; `BannerAd.scrollAwareLoading` / `scrollMinDwellMs` for hand-built banners).
+  `AdWidget` measures how fast the slot moves on screen and reports to native whether to hold its
+  requests and whether it is near the viewport; native holds requests while the reader flings past
+  and drops a request whose slot left the prefetch distance before GAM is asked.
+- `AudienzzBanner` (with scroll-aware loading on) keeps its ad when a `ListView` recycles the slot
+  and takes it back without a new request when the slot is built again; parked ads (max 8 per
+  page) are disposed when the page is left.
+- Takes effect with the native scroll-aware loading: iOS SDK > 0.4.8 and Android SDK > 0.3.7
+  (audienzz/audienzz-ios-sdk and audienzz/audienzz-android-sdk `feature/scroll-aware-loading`, not
+  released yet); re-pin before releasing.
+
 ## 0.3.5
 
 - **`onAdRendered` for gallery ads and banners.** New `AudienzzGalleryAds.onAdRendered(slotKey,
