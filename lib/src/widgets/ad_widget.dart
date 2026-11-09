@@ -203,6 +203,14 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
       _motionIdleTimer?.cancel();
       _motionIdleTimer = Timer(ScrollMotionPolicy.idle, _onMotionIdle);
     }
+    // A slot attached mid-fling (built, or taken back from the parking lot,
+    // while the list is still moving) has one position and no speed yet.
+    // Reporting it now would say "not holding" for a slot flying past; wait
+    // for the next frame's speed, or for the idle timer if the list stops.
+    final scrolling = _motionPosition?.isScrollingNotifier.value ?? false;
+    if (_lastGate == null && scrolling && tracker.velocity == 0) {
+      return;
+    }
     _publishGate(banner, gate, speed: tracker.velocity.abs());
   }
 

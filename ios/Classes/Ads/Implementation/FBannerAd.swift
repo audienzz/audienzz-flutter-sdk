@@ -513,9 +513,12 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
     // MARK: - FlutterPlatformView
 
     func view() -> UIView {
-        guard galleryMode || keepsAdAcrossPages, let banner = auBannerView else { return auBannerView! }
+        guard galleryMode || keepsAdAcrossPages || scrollAwareLoading, let banner = auBannerView else {
+            return auBannerView!
+        }
         // Flutter removes the platform view's root view from its superview whenever the AdWidget
-        // leaves the tree — a gallery tile swiped out of a PageView. AUBannerView treats
+        // leaves the tree — a gallery tile swiped out of a PageView, or a list slot recycled while
+        // `AudienzzBanner` keeps its ad parked (scroll-aware loading). AUBannerView treats
         // `removeFromSuperview()` as its destructor, so handing it to Flutter directly destroyed a
         // kept ad (deregistered from its page, refresh and events gone) the first time its tile was
         // rebuilt. Flutter gets a container instead; the banner stays inside it, detached from the
@@ -529,7 +532,7 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         return keptAdHost
     }
 
-    /// What Flutter embeds for a gallery or `keepsAdAcrossPages` banner; see `view()`.
+    /// What Flutter embeds for a gallery, `keepsAdAcrossPages` or scroll-aware banner; see `view()`.
     internal private(set) lazy var keptAdHost: UIView = {
         let host = UIView()
         host.backgroundColor = .clear

@@ -543,7 +543,7 @@ Both delivery settings of a `RemoteBannerAd` come from the ad config only — `l
 
 #### Scroll-aware loading
 
-> Requires Android SDK `0.3.6` / iOS SDK `0.4.6` or newer. Off by default.
+> Needs native SDKs newer than Android `0.3.7` / iOS `0.4.8` (not released yet). Off by default.
 
 Turned on per placement in the ad config (`scrollAwareLoading: true`, optional
 `scrollMinDwellMs`, default `1000`). Lazy banners only. With it on:

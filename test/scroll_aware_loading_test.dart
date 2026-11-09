@@ -307,6 +307,26 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a slot attached mid-fling does not report a release first',
+        (tester) async {
+      seed(scrollAware: true);
+      await tester.pumpWidget(feed());
+      await tester.pumpAndSettle();
+      // A real fling (ballistic activity, so the list reports it is
+      // scrolling) that carries the slot into the cache extent and past it.
+      await tester.fling(find.byType(ListView), const Offset(0, -900), 6000);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final reported = gates();
+      expect(reported, isNotEmpty, reason: 'the slot was built mid-fling');
+      expect(reported.first['hold'], isTrue,
+          reason: 'the first report of a slot flying past must be a hold');
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('slow reading never holds', (tester) async {
       seed(scrollAware: true);
       final controller = ScrollController();

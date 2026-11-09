@@ -204,6 +204,41 @@ final class RunnerTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(off.auBannerView).scrollAwareLoading)
     }
 
+    /// Flutter moves its platform view out of and into hosts when a list recycles the widget.
+    /// `AUBannerView.removeFromSuperview()` is the SDK's destructor, so with scroll-aware loading
+    /// (where `AudienzzBanner` parks recycled ads) the banner must never be the view Flutter moves:
+    /// a parked banner would come back destroyed.
+    func testFlutterMovesAHostViewNotTheBanner() throws {
+        let ad = FBannerAd(adUnitId: "/test", auConfigId: "test",
+            sizes: [FAdSize(width: 300, height: 250)], isAdaptiveSize: false, isLazyLoad: true,
+            smartRefresh: false, prefetchMarginPoints: 200, refreshTimeInterval: nil,
+            adFormat: .banner, apiParameters: [], videoProtocols: [], videoPlacement: .InBanner,
+            videoPlaybackMethods: [], videoBitrate: FVideoBitrate(min: 0, max: 0),
+            videoDuration: FVideoDuration(min: 0, max: 0), pbAdSlot: nil, gpId: nil,
+            customImpOrtbConfig: nil, pageKey: "route-1", rootViewController: UIViewController(),
+            adId: 63, manager: manager, scrollAwareLoading: true)
+        defer { ad.dispose() }
+        ad.pauseAutoRefresh()
+        ad.load()
+        let banner = try XCTUnwrap(ad.auBannerView)
+        let host = ad.view()
+        XCTAssertFalse(host === banner, "Flutter must be handed a container, not the banner")
+        XCTAssertTrue(banner.superview === host)
+
+        // First mount, then the list disposes the widget and builds it again in a new host.
+        let firstInterceptor = UIView()
+        firstInterceptor.addSubview(host)
+        host.frame = CGRect(x: 0, y: 0, width: 320, height: 250)
+        host.layoutIfNeeded()
+        XCTAssertEqual(banner.frame, host.bounds, "the banner fills the platform view")
+        firstInterceptor.removeFromSuperview()
+        host.removeFromSuperview()
+        let secondInterceptor = UIView()
+        secondInterceptor.addSubview(ad.view())
+        XCTAssertTrue(banner.superview === host, "the banner never left its container")
+        XCTAssertTrue(ad.auBannerView === banner)
+    }
+
     func testAdaptiveGoogleRequestUsesMountedWidthAndRetainsNonzeroPlaceholder() throws {
         let host = UIViewController()
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
