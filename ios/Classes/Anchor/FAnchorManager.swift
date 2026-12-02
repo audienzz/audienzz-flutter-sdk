@@ -1,0 +1,132 @@
+import AudienzziOSSDK
+import Flutter
+import GoogleMobileAds
+import UIKit
+
+/// The anchors Dart's `AudienzzAnchorBanner` widgets asked for. Each one is a native
+/// `AUAnchoredBannerView` docked to the top view controller, whose safe area grows by its height
+/// (Flutter's `MediaQuery.padding`). Dart fetches the ad configs itself, so the one an anchor needs
+/// is handed to the native SDK first (`AudienzzRemoteConfig.registerAdConfigs`).
+///
+/// Flutter calls the plugin on the main thread, hence `MainActor.assumeIsolated` around the
+/// anchor's main-actor methods.
+final class FAnchorManager {
+    private let channel: FlutterMethodChannel
+    private var anchors: [Int: (view: AUAnchoredBannerView, events: Events)] = [:]
+
+    init(channel: FlutterMethodChannel) {
+        self.channel = channel
+    }
+
+    /// - Returns: false when the arguments lack an anchor id or ad config id, or there is no host.
+    func attach(_ args: [String: Any], host: UIViewController?) -> Bool {
+        guard let id = (args["anchorId"] as? NSNumber)?.intValue,
+              let adConfigId = args["adConfigId"] as? String,
+              let host = host.map(Self.top(of:)) else { return false }
+        if let json = args["adConfig"] as? String {
+            AudienzzRemoteConfig.shared.registerAdConfigs(json: Data(json.utf8))
+        }
+        detach(id)
+
+        let view = AUAnchoredBannerView(adConfigId: adConfigId)
+        // Only what the app set: an unset value is left to the backend anchorConfig.
+        switch args["position"] as? String {
+        case "top": view.position = .top
+        case "bottom": view.position = .bottom
+        default: break
+        }
+        switch args["control"] as? String {
+        case "none": view.controlStyle = .none
+        case "collapse": view.controlStyle = .collapse
+        case "close": view.controlStyle = .close
+        default: break
+        }
+        if let collapsible = args["collapsible"] as? Bool { view.collapsible = collapsible }
+        view.appearance = Self.appearance(args["colors"] as? [String: Any])
+
+        let events = Events(id: id, channel: channel)
+        view.delegate = events
+        view.banner.onAdSizeChanged = { [weak events] size in
+            guard size.width > 0, size.height > 0 else { return }
+            events?.emit("onAdSizeChanged", ["width": size.width, "height": size.height])
+        }
+        view.onCollapseChanged = { [weak events] in events?.emit("onCollapseChanged", ["collapsed": $0]) }
+        view.onClose = { [weak events] in events?.emit("onClose") }
+        // Must precede attach, which is where the ad joins the page.
+        if let pageKey = args["pageKey"] as? String { view.banner.setScreen(pageKey) }
+
+        anchors[id] = (view, events)
+        MainActor.assumeIsolated { view.attach(to: host) }
+        return true
+    }
+
+    func detach(_ id: Int) {
+        guard let anchor = anchors.removeValue(forKey: id) else { return }
+        anchor.view.delegate = nil
+        anchor.view.onCollapseChanged = nil
+        anchor.view.onClose = nil
+        MainActor.assumeIsolated { anchor.view.detach() }
+    }
+
+    func setCollapsed(_ id: Int, collapsed: Bool) {
+        guard let view = anchors[id]?.view else { return }
+        MainActor.assumeIsolated { view.setCollapsed(collapsed, animated: true) }
+    }
+
+    func disposeAll() {
+        anchors.keys.forEach { detach($0) }
+    }
+
+    /// The root view controller, or what it presents (a modal route's host).
+    private static func top(of root: UIViewController) -> UIViewController {
+        var top = root
+        while let presented = top.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+
+    private static func appearance(_ colors: [String: Any]?) -> AUAnchoredBannerView.Appearance {
+        let appearance = AUAnchoredBannerView.Appearance()
+        func color(_ key: String) -> UIColor? {
+            guard let pair = colors?[key] as? [String: Any] else { return nil }
+            return AUAnchoredBannerView.Appearance.dynamic(light: pair["light"] as? String,
+                                                           dark: pair["dark"] as? String)
+        }
+        appearance.backgroundColor = color("background")
+        appearance.hairlineColor = color("hairline")
+        appearance.tabBackgroundColor = color("tab")
+        appearance.tabIconColor = color("icon")
+        return appearance
+    }
+
+    /// Google callbacks of one anchor, sent to Dart as `onAnchorEvent`.
+    final class Events: NSObject, GoogleMobileAds.BannerViewDelegate {
+        private let id: Int
+        private let channel: FlutterMethodChannel
+
+        init(id: Int, channel: FlutterMethodChannel) {
+            self.id = id
+            self.channel = channel
+        }
+
+        func emit(_ event: String, _ extra: [String: Any] = [:]) {
+            var args: [String: Any] = ["anchorId": id, "eventName": event]
+            extra.forEach { args[$0.key] = $0.value }
+            channel.invokeMethod("onAnchorEvent", arguments: args)
+        }
+
+        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            emit("onAdLoaded", ["width": bannerView.adSize.size.width, "height": bannerView.adSize.size.height])
+        }
+
+        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            emit("onAdFailedToLoad", ["code": (error as NSError).code, "message": error.localizedDescription])
+        }
+
+        func bannerViewDidRecordClick(_ bannerView: BannerView) { emit("onAdClicked") }
+        func bannerViewDidRecordImpression(_ bannerView: BannerView) { emit("onAdImpression") }
+        func bannerViewWillPresentScreen(_ bannerView: BannerView) { emit("onAdOpened") }
+        func bannerViewDidDismissScreen(_ bannerView: BannerView) { emit("onAdClosed") }
+    }
+}

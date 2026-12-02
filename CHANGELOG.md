@@ -1,3 +1,18 @@
+## Unreleased
+
+- **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
+  above the app's content, like a tab bar. It takes no space in the layout; while its page is the
+  current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,
+  so `MediaQuery.padding` / `SafeArea` keep content above it; Android: the Flutter view shrinks).
+  Reporting another page removes it, coming back docks it again with a fresh ad, and removing the
+  widget removes it. `position`, `controlStyle` (none / collapse tab / close), `collapsible` and
+  `colors` (light and dark) win over the ad config's backend `anchorConfig`; unset ones come from
+  it. `AudienzzAnchorController.setCollapsed`, and `onCollapseChanged` / `onClose` /
+  `onAdSizeChanged` next to the usual ad callbacks. `RemoteAdConfiguration` keeps the backend
+  `anchorConfig`. The plugins hand the anchor's ad config to the native SDK, which needs
+  `registerAdConfigs` and the native anchor: iOS SDK > 0.4.8 and Android SDK > 0.3.7 (unreleased,
+  audienzz/audienzz-ios-sdk#73, audienzz/audienzz-android-sdk#34).
+
 ## 0.3.5
 
 - **`onAdRendered` for gallery ads and banners.** New `AudienzzGalleryAds.onAdRendered(slotKey,
