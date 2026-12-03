@@ -8,6 +8,8 @@ class FInterstitialAd: FBaseAd, FAd, FAdWithoutView, FDisposableAd, FullScreenCo
     var requestContext = AUAdRequestContext()
 
     private let adUnitId: String
+    /// Per-ad key-values from Dart (`slotTargeting`); set before `load`.
+    var slotTargeting: [String: [String]] = [:]
     private let auConfigId: String
     private let rootViewController: UIViewController
     private let minSizePercentage: FMinSizePercentage
@@ -102,6 +104,7 @@ class FInterstitialAd: FBaseAd, FAd, FAdWithoutView, FDisposableAd, FullScreenCo
         // native view resolves them from the values Dart sent (banner unless the ad config asks
         // for video), validated exactly as the native remote interstitial does.
         interstitialView = makeInterstitialView()
+        FSlotTargeting.apply(slotTargeting, to: interstitialView)
         interstitialView?.setBackendCapabilities(format: backendFormat, apis: backendApis)
 
         // The video settings Dart sent. Used only when the backend asks for video, and without an

@@ -2,6 +2,7 @@ package com.audienzz.audienzz_sdk_flutter
 
 import com.audienzz.audienzz_sdk_flutter.ad_instance_manager.AdInstanceManager
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.BannerAd
+import com.audienzz.audienzz_sdk_flutter.ads.implementation.FlutterSlotTargeting
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.InterstitialAd
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.RewardAd
 import com.audienzz.audienzz_sdk_flutter.entities.AdFormat
@@ -132,6 +133,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                 call.argument<String>("requestSlot")?.let {
                     bannerAd.requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext.forSlot(it, call.argument<String>("pageKey"))
                 }
+                bannerAd.slotTargeting = FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("slotTargeting"))
                 adInstanceManager?.trackAd(bannerAd, adId)
                 // Before load(): an eager banner requests as soon as it loads, so a pause
                 // installed afterwards would arrive after that first request.
@@ -165,6 +167,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                     adInstanceManager!!.createOverlayAdFullscreenContentListener(adId),
                 )
 
+                rewardAd.slotTargeting = FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("slotTargeting"))
                 adInstanceManager?.trackAd(rewardAd, adId)
                 rewardAd.load()
                 result.success(null)
@@ -198,6 +201,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                 call.argument<String>("requestSlot")?.let {
                     interstitialAd.requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext.forInterstitial(it)
                 }
+                interstitialAd.slotTargeting = FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("slotTargeting"))
                 adInstanceManager?.trackAd(interstitialAd, adId)
                 interstitialAd.load()
                 result.success(null)

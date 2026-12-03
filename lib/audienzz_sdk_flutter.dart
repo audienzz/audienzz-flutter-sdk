@@ -32,6 +32,7 @@ export 'src/entities/remote_config/remote_prebid_config.dart';
 export 'src/entities/remote_config/remote_publisher_configuration.dart';
 export 'src/entities/remote_config/schain.dart';
 export 'src/entities/reward_item.dart';
+export 'src/entities/slot_targeting.dart';
 export 'src/entities/unique_id.dart';
 export 'src/entities/video_parameters/placement.dart';
 export 'src/entities/video_parameters/playback_method.dart';

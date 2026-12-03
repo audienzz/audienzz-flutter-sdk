@@ -50,6 +50,9 @@ class RewardAd(
         return true
     }
 
+    /** Per-ad key-values from Dart (`slotTargeting`); set before `load`. */
+    var slotTargeting: Map<String, List<String>> = emptyMap()
+
     override fun load() {
         val adUnit = AudienzzRewardedVideoAdUnit(auConfigId)
         adUnit.videoParameters = configureVideoParameters()
@@ -58,6 +61,7 @@ class RewardAd(
             pbAdSlot = rewardPbAdSlot
             gpid = gpId
             customImpOrtbConfig?.let { impOrtbConfig = it }
+            FlutterSlotTargeting.apply(this, slotTargeting)
         }
 
         AudienzzRewardedVideoAdHandler(adUnit, adUnitId).load(

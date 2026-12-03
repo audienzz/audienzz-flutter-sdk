@@ -83,6 +83,22 @@ removed except the bid keys Prebid set in that auction. On Android, Prebid only 
 itself. Either way, a publisher key survives Prebid, and a Prebid bid key wins on its own name — a
 publisher key cannot fake a bid. Avoid naming your own keys after Prebid's bid keywords.
 
+## Per-slot key-values
+
+A key-value for **one** slot, such as `position = wideboard_3`, is `slotTargeting` on the ad
+(`AudienzzBanner`, `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`, `InterstitialAd`,
+`RewardedAd`): `Map<String, List<String>>`, read when the ad is loaded. The native SDKs send it with
+every auction:
+
+- **GAM**: over global targeting, under the SDK's keys.
+- **Prebid**: in `app.content.keywords`, combined with the global key-values (Prebid replaces that
+  string per ad unit instead of merging it), e.g. `department=accueil,position=wideboard_3`.
+
+Remote ads (and gallery ads) also read a top-level `targeting` object from their ad config, parsed
+in Dart (a proposed ws-sdk-config field; each value a string or a list of strings); a key from the
+app wins. Native SDKs without per-slot key-values ignore it. Whether Xandr matches its line-item
+key-values on `app.content.keywords` in app requests is not yet confirmed.
+
 ## Internal extension point
 
 Native `AudienzzAdRequestContext` / `AUAdRequestContext` retains logical slot identity, and a
