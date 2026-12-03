@@ -26,6 +26,7 @@ final class RewardedAd extends AdWithoutView {
     this.pbAdSlot,
     this.gpId,
     this.impOrtbConfig,
+    this.slotTargeting = const {},
     this.onAdOpened,
     this.onAdClosed,
     this.onAdClicked,
@@ -67,6 +68,10 @@ final class RewardedAd extends AdWithoutView {
 
   /// Custom ortb object to be added on impression level
   final String? impOrtbConfig;
+
+  /// Key-values for this ad only, e.g. `{'position': ['wideboard_3']}`. See
+  /// [SlotTargeting]. Read when the ad is loaded.
+  final Map<String, List<String>> slotTargeting;
 
   /// A callback triggered when an ad is received.
   final void Function(RewardedAd ad) onAdLoaded;

@@ -4,6 +4,7 @@ import 'package:audienzz_sdk_flutter/src/ads/implementation/interstitial_ad.dart
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_configuration.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
 import 'package:audienzz_sdk_flutter/src/utils/ad_size_mapper.dart';
 
@@ -27,7 +28,12 @@ final class RemoteInterstitialAd extends InterstitialAd {
     super.onAdImpression,
     super.onAdFailedToShow,
     super.onLifecycleEvent,
+    Map<String, List<String>>? slotTargeting,
   }) : super(
+          slotTargeting: SlotTargeting.merge(
+            _getConfig(configId)?.targeting,
+            slotTargeting,
+          ),
           adUnitId: _getAdUnitId(configId),
           auConfigId: _getAuConfigId(configId),
           sizes: _getSizes(configId),

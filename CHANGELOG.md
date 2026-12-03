@@ -1,3 +1,11 @@
+## Unreleased
+
+- **Per-slot key-values.** `slotTargeting` (`Map<String, List<String>>`) on `AudienzzBanner`,
+  `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`, `InterstitialAd` and `RewardedAd`, merged
+  over the ad config's new `targeting` object for remote and gallery ads. Sent to the plugins as
+  `slotTargeting` and applied to the native ad before its first auction (GAM and Prebid). Takes
+  effect with native SDKs that support per-slot key-values; older ones ignore it.
+
 ## 0.3.5
 
 - **`onAdRendered` for gallery ads and banners.** New `AudienzzGalleryAds.onAdRendered(slotKey,

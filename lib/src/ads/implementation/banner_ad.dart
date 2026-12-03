@@ -57,6 +57,7 @@ class BannerAd extends AdWithView {
     this.includeFluid = false,
     this.keepsAdAcrossPages = false,
     this.galleryMode = false,
+    this.slotTargeting = const {},
   }) : isLazyLoad = _resolveLazyLoad(isLazyLoad, smartRefresh);
 
   // On Flutter, lazy load relies on smartRefresh's Flutter-side visibility
@@ -161,6 +162,10 @@ class BannerAd extends AdWithView {
   /// is the foreground one, so the banner would be created as if it lived
   /// there. `AudienzzBanner` always supplies this from its own `AudienzzPage`.
   final String? pageKey;
+
+  /// Key-values for this ad only, e.g. `{'position': ['wideboard_3']}`. See
+  /// [SlotTargeting]. Read when the ad is loaded.
+  final Map<String, List<String>> slotTargeting;
 
   /// Install the durable publisher pause BEFORE the first request.
   ///

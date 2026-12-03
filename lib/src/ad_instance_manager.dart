@@ -16,6 +16,7 @@ import 'package:audienzz_sdk_flutter/src/entities/exceptions/sdk_initialization_
 import 'package:audienzz_sdk_flutter/src/entities/initialization_status.dart';
 import 'package:audienzz_sdk_flutter/src/entities/interstitial_ad_event.dart';
 import 'package:audienzz_sdk_flutter/src/entities/reward_item.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/message_codec/ad_message_codec.dart';
 import 'package:audienzz_sdk_flutter/src/refresh/smart_refresh_policy.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
@@ -566,6 +567,9 @@ final class AdInstanceManager {
           if (ad.pbAdSlot != null) 'pbAdSlot': ad.pbAdSlot,
           if (ad.gpId != null) 'gpId': ad.gpId,
           if (ad.impOrtbConfig != null) 'impOrtbConfig': ad.impOrtbConfig,
+          // Absent unless set, so an older plugin is unchanged.
+          if (ad.slotTargeting.isNotEmpty)
+            'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
         },
       );
       // Plugins that predate the reply answer null: not kept.
@@ -604,6 +608,9 @@ final class AdInstanceManager {
           if (ad.pbAdSlot != null) 'pbAdSlot': ad.pbAdSlot,
           if (ad.gpId != null) 'gpId': ad.gpId,
           if (ad.impOrtbConfig != null) 'impOrtbConfig': ad.impOrtbConfig,
+          // Absent unless set, so an older plugin is unchanged.
+          if (ad.slotTargeting.isNotEmpty)
+            'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
         },
       );
     } on PlatformException catch (e) {
@@ -691,6 +698,9 @@ final class AdInstanceManager {
         if (ad.pbAdSlot != null) 'pbAdSlot': ad.pbAdSlot,
         if (ad.gpId != null) 'gpId': ad.gpId,
         if (ad.impOrtbConfig != null) 'impOrtbConfig': ad.impOrtbConfig,
+          // Absent unless set, so an older plugin is unchanged.
+          if (ad.slotTargeting.isNotEmpty)
+            'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
       },
     ).then<void>((_) {}, onError: (Object error, StackTrace stack) {
       _failInterstitialLoad(ad, state, _interstitialError(error));
