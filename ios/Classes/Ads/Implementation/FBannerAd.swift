@@ -543,10 +543,14 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         // GAM's resize API explicitly does not. Keep the nonzero placeholder on AUBannerView:
         // changing Google's frame here would convert this descriptor back to a fixed size.
         banner.resize(adaptive)
-        // GAM takes the adaptive descriptor from adSize and reservation sizes from this list.
-        banner.validAdSizes = sizes.map {
-            nsValue(for: adSizeFor(cgSize: CGSize(width: $0.width, height: $0.height)))
-        } + (includeFluid ? [nsValue(for: AdSizeFluid)] : [])
+        // validAdSizes is the request's whole `sz`: Google does not add adSize to it, so the
+        // adaptive size has to be listed itself, first. The reservation sizes stay so Prebid and
+        // direct line items on them keep matching, unless the backend sets
+        // `includeReservationSizes: false` (as on Android).
+        let reservations = adaptiveBannerConfig?["includeReservationSizes"] as? Bool == false
+            ? [] : sizes.map { nsValue(for: adSizeFor(cgSize: CGSize(width: $0.width, height: $0.height))) }
+        banner.validAdSizes = [nsValue(for: adaptive)] + reservations
+            + (includeFluid ? [nsValue(for: AdSizeFluid)] : [])
     }
 
     // MARK: - resizeToPrebidCreative

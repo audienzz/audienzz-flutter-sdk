@@ -194,7 +194,11 @@ final class RunnerTests: XCTestCase {
             XCTAssertEqual(google.adSize.size.height, 0, "must be inline adaptive, not the fixed 300x250")
             XCTAssertEqual(nsValue(for: google.adSize),
                            nsValue(for: currentOrientationInlineAdaptiveBanner(width: google.adSize.size.width)))
-            XCTAssertEqual(google.validAdSizes?.count, 1)
+            // validAdSizes is the request's `sz`: the adaptive size must be in it (first), the
+            // fixed reservation size stays.
+            XCTAssertEqual(google.validAdSizes?.count, 2)
+            XCTAssertEqual(google.validAdSizes?.first, nsValue(for: google.adSize))
+            XCTAssertEqual(google.validAdSizes?.last, nsValue(for: adSizeFor(cgSize: CGSize(width: 300, height: 250))))
             // Model the native delegate resizing to a returned creative. The next request
             // must restore the adaptive descriptor without using the request-triggering setter.
             google.resize(adSizeFor(cgSize: CGSize(width: google.adSize.size.width, height: 140)))
@@ -228,6 +232,35 @@ final class RunnerTests: XCTestCase {
         ad.dispose()
         sizeCallback(CGSize(width: 280, height: 200))
         XCTAssertEqual(messenger.calls.count, 1, "A retired banner must not notify Dart")
+    }
+
+    func testAdaptiveWithoutReservationSizesRequestsOnlyTheAdaptiveSize() throws {
+        let host = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.isHidden = false
+        let ad = FBannerAd(adUnitId: "/test", auConfigId: "test",
+            sizes: [FAdSize(width: 300, height: 250), FAdSize(width: 320, height: 50)],
+            isAdaptiveSize: true,
+            adaptiveBannerConfig: ["enabled": true, "type": "INLINE", "maxHeight": 600,
+                                   "includeReservationSizes": false],
+            isLazyLoad: true,
+            smartRefresh: false, prefetchMarginPoints: 0, refreshTimeInterval: nil,
+            adFormat: .banner, apiParameters: [], videoProtocols: [], videoPlacement: .InBanner,
+            videoPlaybackMethods: [], videoBitrate: FVideoBitrate(min: 0, max: 0),
+            videoDuration: FVideoDuration(min: 0, max: 0), pbAdSlot: nil, gpId: nil,
+            customImpOrtbConfig: nil, pageKey: "route-1", rootViewController: host,
+            adId: 41, manager: manager)
+        defer { ad.dispose(); window.isHidden = true }
+        ad.pauseAutoRefresh()
+        var requested: [NSValue] = []
+        ad.loadGoogle = { google, _ in requested = google.validAdSizes ?? [] }
+        ad.load()
+        let native = try XCTUnwrap(ad.auBannerView)
+        host.view.addSubview(native)
+        native.frame = CGRect(x: 0, y: 100, width: 320, height: 250)
+        try XCTUnwrap(native.onLoadRequest)(AdManagerRequest())
+        XCTAssertEqual(requested, [nsValue(for: inlineAdaptiveBanner(width: 320, maxHeight: 600))])
     }
 
     // MARK: includeFluid — GAM's fluid size next to the fixed sizes; Prebid keeps its own
