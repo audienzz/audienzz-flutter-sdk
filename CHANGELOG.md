@@ -1,3 +1,11 @@
+## Unreleased
+
+- **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
+  enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
+  takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.
+  `sz=320x874|300x250|300x600|320x50`), the fixed sizes stay; `includeReservationSizes: false`
+  sends the adaptive size alone. Android already did this.
+
 ## 0.3.5
 
 - **`onAdRendered` for gallery ads and banners.** New `AudienzzGalleryAds.onAdRendered(slotKey,
