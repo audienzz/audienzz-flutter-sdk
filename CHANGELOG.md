@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
+  enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
+  takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.
+  `sz=320x874|300x250|300x600|320x50`), the fixed sizes stay; `includeReservationSizes: false`
+  sends the adaptive size alone. Android already did this.
 - **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
   above the app's content, like a tab bar. It takes no space in the layout; while its page is the
   current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,
