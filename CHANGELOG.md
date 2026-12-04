@@ -1,3 +1,28 @@
+## Unreleased
+
+- **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
+  enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
+  takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.
+  `sz=320x874|300x250|300x600|320x50`), the fixed sizes stay; `includeReservationSizes: false`
+  sends the adaptive size alone. Android already did this.
+- **`ANCHORED` adaptive banners use the large anchored size on both platforms.** For a banner
+  whose `adaptiveBannerConfig.type` is `ANCHORED`, the Android plugin asked Google for the standard
+  anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
+  Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
+  SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
+- **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
+  above the app's content, like a tab bar. It takes no space in the layout; while its page is the
+  current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,
+  so `MediaQuery.padding` / `SafeArea` keep content above it; Android: the Flutter view shrinks).
+  Reporting another page removes it, coming back docks it again with a fresh ad, and removing the
+  widget removes it. `position`, `controlStyle` (none / collapse tab / close), `collapsible` and
+  `colors` (light and dark) win over the ad config's backend `anchorConfig`; unset ones come from
+  it. `AudienzzAnchorController.setCollapsed`, and `onCollapseChanged` / `onClose` /
+  `onAdSizeChanged` next to the usual ad callbacks. `RemoteAdConfiguration` keeps the backend
+  `anchorConfig`. The plugins hand the anchor's ad config to the native SDK, which needs
+  `registerAdConfigs` and the native anchor: iOS SDK > 0.4.8 and Android SDK > 0.3.7 (unreleased,
+  audienzz/audienzz-ios-sdk#73, audienzz/audienzz-android-sdk#34).
+
 ## 0.3.5
 
 - **`onAdRendered` for gallery ads and banners.** New `AudienzzGalleryAds.onAdRendered(slotKey,

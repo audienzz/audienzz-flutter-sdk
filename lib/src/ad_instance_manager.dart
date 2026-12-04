@@ -71,6 +71,15 @@ final class AdInstanceManager {
           }
           return;
         }
+        if (call.method == 'onAnchorEvent') {
+          final args = call.arguments as Map<dynamic, dynamic>?;
+          final anchorId = args?['anchorId'] as int?;
+          final eventName = args?['eventName'] as String?;
+          if (anchorId != null && eventName != null) {
+            _anchorEventHandlers[anchorId]?.call(eventName, args!);
+          }
+          return;
+        }
         if (call.method != 'onAdEvent') {
           log('Unsupported ad event method: ${call.method}');
           return;
@@ -93,6 +102,22 @@ final class AdInstanceManager {
   }
 
   int _nextAdId = 0;
+
+  int _nextAnchorId = 0;
+  final _anchorEventHandlers =
+      <int, void Function(String eventName, Map<dynamic, dynamic> args)>{};
+
+  /// A new id for a native anchor, whose `onAnchorEvent`s go to [onEvent]
+  /// until [unregisterAnchor].
+  int registerAnchor(
+    void Function(String eventName, Map<dynamic, dynamic> args) onEvent,
+  ) {
+    final id = _nextAnchorId++;
+    _anchorEventHandlers[id] = onEvent;
+    return id;
+  }
+
+  void unregisterAnchor(int anchorId) => _anchorEventHandlers.remove(anchorId);
   final _loadedAds = <int, Ad>{};
   final _bannerSizes = <int, AdSize>{};
 
