@@ -5,6 +5,11 @@
   takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.
   `sz=320x874|300x250|300x600|320x50`), the fixed sizes stay; `includeReservationSizes: false`
   sends the adaptive size alone. Android already did this.
+- **`ANCHORED` adaptive banners use the large anchored size on both platforms.** For a banner
+  whose `adaptiveBannerConfig.type` is `ANCHORED`, the Android plugin asked Google for the standard
+  anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
+  Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
+  SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
 - **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
   above the app's content, like a tab bar. It takes no space in the layout; while its page is the
   current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,

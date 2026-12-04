@@ -263,6 +263,41 @@ final class RunnerTests: XCTestCase {
         XCTAssertEqual(requested, [nsValue(for: inlineAdaptiveBanner(width: 320, maxHeight: 600))])
     }
 
+    func testAnchoredConfigRequestsTheLargeAnchoredSizeFirst() throws {
+        // ANCHORED used to fall through to inline on iOS. Large anchored, as in the native SDKs and
+        // the Android plugin; the fixed sizes stay behind it.
+        let host = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.isHidden = false
+        let ad = FBannerAd(adUnitId: "/test", auConfigId: "test",
+            sizes: [FAdSize(width: 320, height: 50), FAdSize(width: 320, height: 100)],
+            isAdaptiveSize: true,
+            adaptiveBannerConfig: ["enabled": true, "type": "ANCHORED", "widthStrategy": "FULL_WIDTH"],
+            isLazyLoad: true,
+            smartRefresh: false, prefetchMarginPoints: 0, refreshTimeInterval: nil,
+            adFormat: .banner, apiParameters: [], videoProtocols: [], videoPlacement: .InBanner,
+            videoPlaybackMethods: [], videoBitrate: FVideoBitrate(min: 0, max: 0),
+            videoDuration: FVideoDuration(min: 0, max: 0), pbAdSlot: nil, gpId: nil,
+            customImpOrtbConfig: nil, pageKey: "route-1", rootViewController: host,
+            adId: 42, manager: manager)
+        defer { ad.dispose(); window.isHidden = true }
+        ad.pauseAutoRefresh()
+        var requested: [NSValue] = []
+        ad.loadGoogle = { google, _ in requested = google.validAdSizes ?? [] }
+        ad.load()
+        let native = try XCTUnwrap(ad.auBannerView)
+        host.view.addSubview(native)
+        native.frame = CGRect(x: 0, y: 100, width: 390, height: 50)
+        try XCTUnwrap(native.onLoadRequest)(AdManagerRequest())
+        let anchored = largeAnchoredAdaptiveBanner(width: 390)
+        XCTAssertEqual(requested, [nsValue(for: anchored),
+                                   nsValue(for: adSizeFor(cgSize: CGSize(width: 320, height: 50))),
+                                   nsValue(for: adSizeFor(cgSize: CGSize(width: 320, height: 100)))])
+        XCTAssertGreaterThan(anchored.size.height, 0, "an anchored size has its height up front")
+        XCTAssertNotEqual(requested.first, nsValue(for: currentOrientationInlineAdaptiveBanner(width: 390)))
+    }
+
     // MARK: includeFluid — GAM's fluid size next to the fixed sizes; Prebid keeps its own
 
     private func fluidBanner(includeFluid: Bool, adId: NSNumber) -> (FBannerAd, () -> AdManagerBannerView?) {
