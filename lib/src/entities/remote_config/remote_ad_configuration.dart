@@ -10,6 +10,7 @@ class RemoteAdConfiguration {
     required this.gamConfig,
     required this.prebidConfig,
     this.targeting,
+    this.anchorConfig,
   });
 
   factory RemoteAdConfiguration.fromJson(Map<String, dynamic> json) {
@@ -28,6 +29,7 @@ class RemoteAdConfiguration {
         json['prebidConfig'] as Map<String, dynamic>,
       ),
       targeting: SlotTargeting.fromJson(json['targeting']),
+      anchorConfig: (json['anchorConfig'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
@@ -40,11 +42,17 @@ class RemoteAdConfiguration {
   /// auction of an ad built from this config. See [SlotTargeting].
   final Map<String, List<String>>? targeting;
 
+  /// The backend's settings for an anchor ad (position, control, colors), read
+  /// by the native anchor that `AudienzzAnchorBanner` docks. Kept as the raw
+  /// JSON: Dart only hands it on, so a field the backend adds needs no release.
+  final Map<String, dynamic>? anchorConfig;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'config': config.toJson(),
         'gamConfig': gamConfig.toJson(),
         'prebidConfig': prebidConfig.toJson(),
         if (targeting != null) 'targeting': targeting,
+        if (anchorConfig != null) 'anchorConfig': anchorConfig,
       };
 }

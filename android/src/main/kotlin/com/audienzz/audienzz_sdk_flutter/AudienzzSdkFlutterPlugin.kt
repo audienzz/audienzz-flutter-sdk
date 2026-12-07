@@ -3,6 +3,7 @@ package com.audienzz.audienzz_sdk_flutter
 import com.audienzz.audienzz_sdk_flutter.ad_instance_manager.AdInstanceManager
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.BannerAd
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.FlutterSlotTargeting
+import com.audienzz.audienzz_sdk_flutter.anchor.AnchorManager
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.InterstitialAd
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.RewardAd
 import com.audienzz.audienzz_sdk_flutter.entities.AdFormat
@@ -30,6 +31,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
     private var pluginBinding: FlutterPlugin.FlutterPluginBinding? = null
     private var adMessageCodec: AdMessageCodec? = null
     private var adInstanceManager: AdInstanceManager? = null
+    private var anchorManager: AnchorManager? = null
     private val audienzzSdkWrapper = AudienzzSdkWrapper()
     private val audienzzTargetingWrapper = AudienzzTargetingWrapper()
 
@@ -43,6 +45,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
         )
         methodChannel?.setMethodCallHandler(this)
         adInstanceManager = AdInstanceManager(methodChannel!!)
+        anchorManager = AnchorManager(methodChannel!!)
         observeNativePageImpressions()
         flutterPluginBinding.platformViewRegistry.registerViewFactory(
             NATIVE_VIEW_NAME,
@@ -66,6 +69,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
         when (call.method) {
             "_init" -> {
                 adInstanceManager?.disposeAllAds()
+                anchorManager?.disposeAll()
                 result.success(null)
             }
 
@@ -233,6 +237,26 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
 
             "disposeAd" -> {
                 adInstanceManager?.disposeAd(call.argument<Int>("adId")!!)
+                result.success(null)
+            }
+
+            "attachAnchor" -> {
+                val args = call.arguments as? Map<*, *>
+                if (args != null && anchorManager?.attach(args) == true) {
+                    result.success(null)
+                } else {
+                    result.error("ANCHOR_ERROR", "attachAnchor needs anchorId and adConfigId", null)
+                }
+            }
+
+            "detachAnchor" -> {
+                call.argument<Int>("anchorId")?.let { anchorManager?.detach(it) }
+                result.success(null)
+            }
+
+            "setAnchorCollapsed" -> {
+                val id = call.argument<Int>("anchorId")
+                if (id != null) anchorManager?.setCollapsed(id, call.argument<Boolean>("collapsed") == true)
                 result.success(null)
             }
 
@@ -554,12 +578,15 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
         // no Dart side to receive events (add-to-app / multi-engine teardown).
         adInstanceManager?.disposeAllAds()
         adInstanceManager?.setActivity(null)
+        anchorManager?.disposeAll()
+        anchorManager?.setActivity(null)
         methodChannel?.setMethodCallHandler(null)
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         adMessageCodec?.setContext(binding.activity)
         adInstanceManager?.setActivity(binding.activity)
+        anchorManager?.setActivity(binding.activity)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
@@ -568,11 +595,13 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
         }
 
         adInstanceManager?.setActivity(null)
+        anchorManager?.setActivity(null)
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         adMessageCodec?.setContext(binding.activity)
         adInstanceManager?.setActivity(binding.activity)
+        anchorManager?.setActivity(binding.activity)
     }
 
     override fun onDetachedFromActivity() {
@@ -581,6 +610,7 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
         }
 
         adInstanceManager?.setActivity(null)
+        anchorManager?.setActivity(null)
     }
 
     companion object {

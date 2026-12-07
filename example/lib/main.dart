@@ -9,6 +9,7 @@ import 'package:audienzz_sdk_flutter_example/pages/banner_ad_example.dart';
 import 'package:audienzz_sdk_flutter_example/pages/interstitial_ad_example.dart';
 import 'package:audienzz_sdk_flutter_example/pages/list_with_ads_example.dart';
 import 'package:audienzz_sdk_flutter_example/pages/epaper_gallery_example.dart';
+import 'package:audienzz_sdk_flutter_example/pages/anchor_example.dart';
 import 'package:audienzz_sdk_flutter_example/pages/managed_banner_example.dart';
 import 'package:audienzz_sdk_flutter_example/pages/managed_flows_example.dart';
 import 'package:audienzz_sdk_flutter_example/pages/ppid_usage_example.dart';
@@ -378,6 +379,13 @@ final class AdsPages extends StatelessWidget {
                 title: 'Managed Banner (recommended)',
                 subtitle: 'AudienzzPage + AudienzzBanner — no loader, no reload, no disposal',
                 pageBuilder: (_) => const ManagedBannerExample(configId: '46'),
+                bare: true,
+              ),
+              _NavigationTile(
+                title: 'Anchor ad',
+                subtitle: 'AudienzzAnchorBanner docked to the screen edge',
+                // 320x50 / 300x250: an anchor-sized unit of the example publisher.
+                pageBuilder: (_) => const AnchorExample(configId: '50'),
                 bare: true,
               ),
               _NavigationTile(

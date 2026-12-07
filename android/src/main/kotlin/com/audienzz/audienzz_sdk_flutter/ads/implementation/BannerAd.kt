@@ -593,8 +593,11 @@ class BannerAd(
         val maxHeight = (adaptiveBannerConfig?.get("maxHeight") as? Number)?.toInt() ?: 0
         val type = adaptiveBannerConfig?.get("type") as? String
         val adaptive = when {
+            // Large anchored, as in the native SDKs (50-150 dp, at most 20% of the screen
+            // height). The standard anchored size left Flutter Android at another height than
+            // native Android and iOS for the same ad config.
             type.equals("ANCHORED", ignoreCase = true) ->
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, width)
+                AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, width)
             maxHeight > 0 -> AdSize.getInlineAdaptiveBannerAdSize(width, maxHeight)
             else -> AdSize.getCurrentOrientationInlineAdaptiveBannerAdSize(context, width)
         }

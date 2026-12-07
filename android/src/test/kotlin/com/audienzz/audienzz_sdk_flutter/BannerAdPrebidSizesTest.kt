@@ -7,6 +7,7 @@ import org.audienzz.mobile.AudienzzBannerAdUnit
 import org.audienzz.mobile.original.AudienzzAdViewHandler
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -145,8 +146,11 @@ class BannerAdPrebidSizesTest {
         ad.load()
         val view = (ad.platformView!!.view as android.view.ViewGroup).getChildAt(0) as com.google.android.gms.ads.admanager.AdManagerAdView
         ad.prepareGoogleSize(view)
-        assertEquals(listOf(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+        assertEquals(listOf(AdSize.getLargeAnchoredAdaptiveBannerAdSize(
             RuntimeEnvironment.getApplication(), 320)), view.adSizes!!.toList())
+        // Large anchored, as in the native SDKs, not the standard anchored size.
+        assertNotEquals(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+            RuntimeEnvironment.getApplication(), 320), view.adSizes!!.first())
         ad.dispose()
     }
 

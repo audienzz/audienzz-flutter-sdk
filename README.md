@@ -632,6 +632,51 @@ void dispose() {
 }
 ```
 
+## Anchor ad
+
+An ad docked to the bottom (or top) of the screen, above the app's content, like a tab bar. Put
+`AudienzzAnchorBanner` anywhere in the screen that should show it; it takes no space in your layout.
+
+```dart
+AudienzzPage(
+  name: 'article',
+  child: Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          const AudienzzAnchorBanner(adConfigId: '123'),
+          Expanded(child: ArticleBody()),
+        ],
+      ),
+    ),
+  ),
+)
+```
+
+While the anchor's page is the current one, the native SDK docks the ad to the window and makes
+room for it:
+
+- **iOS**: the safe area grows by the anchor's height, so `MediaQuery.padding` (`SafeArea`,
+  `Scaffold`, scroll views) keeps content above it.
+- **Android**: the Flutter view shrinks by the anchor's height.
+
+It follows its page (the surrounding `AudienzzPage`, else `pageKey`, else the page reported last):
+reporting another page removes it, coming back docks it again with a fresh ad, and removing the
+widget removes it. Nothing shows until the ad has loaded, and nothing when the first request comes
+back empty.
+
+| Property | Default | |
+|---|---|---|
+| `position` | backend, else `AnchorPosition.bottom` | screen edge |
+| `controlStyle` | backend, else `AnchorControlStyle.collapse` | `none`, `collapse` (tab that collapses / expands the ad), `close` (× that removes it for the app session) |
+| `collapsible` | backend, else `false` | asks Google for a collapsible banner (Google demand only; Google draws its own button, so the collapse tab is hidden) |
+| `colors` | backend, else system colors | `AnchorColors(background:, hairline:, tab:, icon:)`, each `AnchorColor(light: '#RRGGBB', dark: '#RRGGBB')` |
+
+Settings the app leaves `null` come from the ad config's backend `anchorConfig`. Collapse or expand
+from code with an `AudienzzAnchorController` (`controller.setCollapsed(true)`); `onCollapseChanged`,
+`onClose` and `onAdSizeChanged` sit next to the usual `onAdLoaded` / `onAdFailedToLoad` /
+`onAdClicked` / `onAdImpression` callbacks.
+
 ## Gallery ads (ePaper, `PageView`)
 
 A `PageView` builds only the page on screen, so an `AudienzzBanner` in a tile further along does

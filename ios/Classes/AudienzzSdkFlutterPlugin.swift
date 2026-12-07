@@ -9,9 +9,11 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
     private var manager: AdInstanceManager
     private var targetingWrapper: AudienzzTargetingWrapper
     private var previousDiagnosticsSink: ((String) -> Void)?
+    private let anchorManager: FAnchorManager
 
     init(binaryMessenger: FlutterBinaryMessenger) {
         manager = AdInstanceManager(binaryMessenger: binaryMessenger)
+        anchorManager = FAnchorManager(channel: manager.channel)
         targetingWrapper = AudienzzTargetingWrapper()
         super.init()
     }
@@ -112,6 +114,35 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
         switch call.method {
         case "_init":
             manager.disposeAllAds()
+            anchorManager.disposeAll()
+            result(nil)
+
+        case "attachAnchor":
+            guard let args = call.arguments as? [String: Any],
+                  anchorManager.attach(args, host: rootController) else {
+                result(
+                    FlutterError(
+                        code: "Anchor Error",
+                        message: "Missing call parameters or no root view controller",
+                        details: nil
+                    )
+                )
+                return
+            }
+            result(nil)
+
+        case "detachAnchor":
+            if let id = (call.arguments as? [String: Any])?["anchorId"] as? NSNumber {
+                anchorManager.detach(id.intValue)
+            }
+            result(nil)
+
+        case "setAnchorCollapsed":
+            if let args = call.arguments as? [String: Any],
+               let id = args["anchorId"] as? NSNumber,
+               let collapsed = args["collapsed"] as? Bool {
+                anchorManager.setCollapsed(id.intValue, collapsed: collapsed)
+            }
             result(nil)
             
         case "initialize":
