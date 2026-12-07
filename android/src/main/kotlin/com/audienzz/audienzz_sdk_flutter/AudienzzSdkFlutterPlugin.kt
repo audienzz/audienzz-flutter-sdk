@@ -138,6 +138,8 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                     bannerAd.requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext.forSlot(it, call.argument<String>("pageKey"))
                 }
                 bannerAd.slotTargeting = FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("slotTargeting"))
+                // A cleared slot's new ad (clearDistanceDp): its first auction is a reload.
+                bannerAd.continuesSlot = call.argument<Boolean>("continuesSlot") == true
                 adInstanceManager?.trackAd(bannerAd, adId)
                 // Before load(): an eager banner requests as soon as it loads, so a pause
                 // installed afterwards would arrive after that first request.
@@ -275,6 +277,15 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
             "resumeBannerAutoRefresh" -> {
                 val ad = adInstanceManager?.adFor(call.argument<Int>("adId")!!)
                 (ad as? com.audienzz.audienzz_sdk_flutter.ads.implementation.BannerAd)?.resumeAutoRefresh()
+                result.success(null)
+            }
+
+            "refreshBannerOnReturn" -> {
+                // Dart saw the slot come back (refreshOnReturnMinSeconds); native checks the
+                // creative's age, a request in flight, a hold and the page.
+                val ad = adInstanceManager?.adFor(call.argument<Int>("adId")!!)
+                val minSeconds = call.argument<Int>("minSeconds") ?: 0
+                (ad as? com.audienzz.audienzz_sdk_flutter.ads.implementation.BannerAd)?.refreshOnReturn(minSeconds)
                 result.success(null)
             }
 

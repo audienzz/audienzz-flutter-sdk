@@ -1,5 +1,17 @@
 ## Unreleased
 
+- **Slot clearing and refresh on return for `AudienzzBanner`** (ad config `clearDistanceDp`,
+  `refreshOnReturnMinSeconds`, `refreshOnReturnDistanceDp`), as in the native SDKs. Farther than
+  the clear distance, the slot's ad is destroyed and the slot keeps its height; back within the
+  prefetch distance, a new auction runs in the same slot, reported as a reload. A slot that still
+  shows its ad refreshes when it comes back within the return distance (default: the prefetch
+  distance) if the ad is old enough; with a return distance of 0 it has to be refresh-eligible for
+  1 s first. `AdWidget` measures the distance to the visible area on its visibility poll, only for
+  slots with these settings. New plugin calls: `loadBannerAd` `continuesSlot`, and
+  `refreshBannerOnReturn`. Needs `AUBannerView.markContinuesSlot()` /
+  `refreshOnReturn(minSeconds:)` and `AudienzzAdViewHandler.markContinuesSlot()` /
+  `refreshOnReturn(minAgeMillis)` (native SDKs, not released yet). Diagnostics:
+  `AUDZ slot clear`, `AUDZ slot config-invalid`, and the native `returnRefresh` / `returnSkip`.
 - **Behaviour change: `prefetchDistanceDp: null` (or absent) now means no prefetch** for
   `RemoteBannerAd` and `AudienzzBanner`: the first request starts when the slot enters the
   viewport. It used to mean a hidden 200 dp/pt. Same rule as the native SDKs' next release. Ad
