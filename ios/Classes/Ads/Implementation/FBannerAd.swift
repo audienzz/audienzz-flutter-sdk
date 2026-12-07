@@ -10,6 +10,8 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
     private let adUnitId: String
     /// Per-ad key-values from Dart (`slotTargeting`); set before `load`.
     var slotTargeting: [String: [String]] = [:]
+    /// This ad replaces one its slot cleared (Dart `clearDistanceDp`); set before `load`.
+    var continuesSlot = false
     private let auConfigId: String
     private let sizes: [FAdSize]
     /// Sizes for the Prebid ad unit when they differ from [sizes]; nil or empty means use [sizes].
@@ -272,6 +274,13 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         auBannerView?.reloadAd()
     }
 
+    /// The slot came back (Dart refresh on return): a refresh now if the creative is at least
+    /// `minSeconds` old and nothing else owns the slot. Dart decided it is back, so it may start
+    /// off screen; Dart waits for the screen itself when the return distance is 0.
+    func refreshOnReturn(minSeconds: Int) {
+        auBannerView?.refreshOnReturn(minSeconds: TimeInterval(minSeconds))
+    }
+
     // MARK: - Init
 
     init(
@@ -409,6 +418,9 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         auBannerView?.fillsWidthWithAdSubview = includeFluid
         // Before createAd, which is where the ad joins its page.
         auBannerView?.keepsAdAcrossPages = keepsAdAcrossPages
+        // Before the first auction: it is reported as a reload of the slot, whose au_slot and
+        // hb_refresh_count continue through the shared request context.
+        if continuesSlot { auBannerView?.markContinuesSlot() }
         // Flutter owns viewport/cover reporting: UIKit cannot see Flutter's scroll clips or
         // painted overlays. Keep the native viewport gate off and feed the SDK-owned refresh
         // controller through the host pause/resume API instead.

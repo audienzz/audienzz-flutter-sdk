@@ -283,6 +283,8 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 bannerAd.requestContext = AUAdRequestContext.forSlot(slot, pageKey: args["pageKey"] as? String)
             }
             bannerAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
+            // A cleared slot's new ad (clearDistanceDp): its first auction is a reload.
+            bannerAd.continuesSlot = args["continuesSlot"] as? Bool == true
             manager.loadAd(ad: bannerAd)
             // Whether the native SDK keeps the ad across page returns; Dart rebuilds the view on a
             // return only when it does not.
@@ -492,6 +494,17 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                let bannerAd = manager.ad(for: adId) as? FBannerAd
             {
                 bannerAd.resumeAutoRefresh()
+            }
+            result(nil)
+
+        case "refreshBannerOnReturn":
+            // Dart saw the slot come back (refreshOnReturnMinSeconds); native checks the
+            // creative's age, a request in flight, a hold and the page.
+            if let args = call.arguments as? [String: Any],
+               let adId = args["adId"] as? NSNumber,
+               let bannerAd = manager.ad(for: adId) as? FBannerAd
+            {
+                bannerAd.refreshOnReturn(minSeconds: (args["minSeconds"] as? NSNumber)?.intValue ?? 0)
             }
             result(nil)
 

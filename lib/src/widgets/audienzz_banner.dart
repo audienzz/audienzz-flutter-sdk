@@ -7,6 +7,8 @@ import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
 import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page.dart';
+import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
+import 'package:audienzz_sdk_flutter/src/slot/slot_distance.dart';
 import 'package:audienzz_sdk_flutter/src/widgets/ad_widget.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -181,6 +183,29 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
   bool _coverRequested = false;
   bool _publisherStopped = false;
 
+  // ── Distance-driven slot behaviour (ad config clearDistanceDp,
+  //    refreshOnReturnMinSeconds / refreshOnReturnDistanceDp) ──────────────
+
+  /// `null` when the ad config asks for none of it (the default): nothing is
+  /// measured then.
+  SlotDistanceSettings? _distanceSettings;
+  SlotDistanceZones? _zones;
+
+  /// Height the slot keeps after a clear, until the new ad delivers.
+  double? _clearedHeight;
+
+  /// The current ad has an outcome (a creative or a failure): there is
+  /// something to clear. A slot that never requested is left alone.
+  bool _hasLoadOutcome = false;
+
+  /// Return distance 0: the slot is back and its refresh waits for a
+  /// refresh-eligible [SlotDistanceSettings.returnDwell]. Stays armed through
+  /// an ineligible moment (a slot coming back from above shows its top edge
+  /// last) until the slot leaves the return distance.
+  bool _returnArmed = false;
+  Timer? _returnDwell;
+  bool _lastEligible = false;
+
   Future<void> _reportCover({required bool covered}) async {
     _coverRequested = covered;
     _ad?.reportObscured(covered);
@@ -292,8 +317,12 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       _notifySizeListeners(widget.controller);
     }
     _disposed = true;
+    _disarmReturn();
     final ad = _ad;
     _ad = null;
+    if (ad != null) {
+      adInstanceManager.setSlotDistanceListener(ad, null);
+    }
     // Unawaited on purpose: dispose cannot be async, and the ad's own teardown
     // retires the scheduler and cancels callbacks. Errors are swallowed rather
     // than thrown into the framework's disposal path.
@@ -389,6 +418,8 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       return;
     }
     _ad = null;
+    adInstanceManager.setSlotDistanceListener(previous, null);
+    _disarmReturn();
     final hadSize = _deliveredSize != null;
     _deliveredSize = null;
     _sizeLookup++;
@@ -420,9 +451,10 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
     }
   }
 
-  void _createAd() {
+  void _createAd({bool continuesSlot = false}) {
     _ownerGeneration++;
     final owner = _ownerGeneration;
+    _hasLoadOutcome = false;
     final scope = AudienzzPageScope.maybeOf(context);
     // The ownership question, answered at birth: which page this slot belongs
     // to. A slot whose page is not the one the reader is on is the shape of
@@ -433,6 +465,7 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       'page': scope?.page.id,
       'paused': _publisherStopped,
       'gen': owner,
+      if (continuesSlot) 'continues': true,
     });
     final ad = RemoteBannerAd(
       configId: widget.adConfigId,
@@ -480,6 +513,12 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
         if (size != null && lookup == _sizeLookup) {
           _adoptSize(size, source: 'load');
         }
+        _hasLoadOutcome = true;
+        // A new creative: its own first approach is not a return.
+        _zones?.onCreativeLoaded();
+        if (_clearedHeight != null) {
+          setState(() => _clearedHeight = null);
+        }
         widget.onAdLoaded?.call(widget);
       },
       onAdFailedToLoad: (failed, error) {
@@ -503,6 +542,9 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
         // every parent rebuild into an unbounded first-load retry outside the
         // scheduler's own policy.
         final registered = adInstanceManager.adIdFor(failed) != null;
+        if (registered) {
+          _hasLoadOutcome = true;
+        }
         if (!registered) {
           setState(() {
             _ad = null;
@@ -513,7 +555,11 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       },
     );
     adInstanceManager.bindRequestSlot(ad, this);
+    if (continuesSlot) {
+      adInstanceManager.markContinuesSlot(ad);
+    }
     _ad = ad;
+    _watchSlotDistance(ad, owner);
     unawaited(
       ad
           .load()
@@ -546,6 +592,153 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
     }
   }
 
+  /// Starts measuring [ad]'s distance when its ad config asks for clearing or
+  /// refresh on return. The settings are read per ad, so a config update
+  /// applies from the slot's next ad.
+  void _watchSlotDistance(RemoteBannerAd ad, int owner) {
+    final config =
+        AudienzzRemoteConfig.instance.remoteConfigFor(widget.adConfigId);
+    final settings = config == null
+        ? null
+        : SlotDistanceSettings.resolve(
+            config,
+            slot: widget.slotKey,
+            lazyLoad: ad.isLazyLoad,
+          );
+    _distanceSettings = settings;
+    if (settings == null) {
+      _zones = null;
+      return;
+    }
+    _zones = SlotDistanceZones(
+      returnDistance: settings.returnDistance,
+      clearDistance: settings.clearDistance,
+    );
+    adInstanceManager.setSlotDistanceListener(
+      ad,
+      (distance, {required eligible}) {
+        if (_disposed || _ownerGeneration != owner || !identical(_ad, ad)) {
+          return;
+        }
+        _onSlotDistance(ad, distance, eligible: eligible);
+      },
+    );
+  }
+
+  void _onSlotDistance(
+    RemoteBannerAd ad,
+    double? distance, {
+    required bool eligible,
+  }) {
+    final settings = _distanceSettings;
+    final zones = _zones;
+    if (settings == null || zones == null) {
+      return;
+    }
+    _lastEligible = eligible;
+    for (final edge in zones.onDistance(distance)) {
+      switch (edge) {
+        case SlotDistanceEdge.exceededClear:
+          if (!_canClear) {
+            // Nothing to clear yet, or the page owns the slot: look again.
+            zones.rearmClear();
+            continue;
+          }
+          _clearSlot(distance);
+          // The slot has a new ad and fresh zones; this sample is spent.
+          return;
+        case SlotDistanceEdge.returned:
+          final minSeconds = settings.refreshOnReturnMinSeconds;
+          if (minSeconds == null) {
+            continue;
+          }
+          if ((settings.returnDistance ?? 0) > 0) {
+            // Back within the return distance: refresh where it came back.
+            unawaited(
+              adInstanceManager
+                  .refreshBannerOnReturn(ad, minSeconds: minSeconds)
+                  .catchError((_) {}),
+            );
+          } else {
+            // "Back in view": only after a refresh-eligible dwell, so a slot
+            // that was only scrolled past does not spend a request.
+            _returnArmed = true;
+          }
+        case SlotDistanceEdge.leftReturn:
+          _disarmReturn();
+      }
+    }
+    if (_returnArmed) {
+      if (eligible) {
+        _startReturnDwell(ad);
+      } else {
+        _returnDwell?.cancel();
+        _returnDwell = null;
+      }
+    }
+  }
+
+  bool get _canClear =>
+      _hasLoadOutcome &&
+      mounted &&
+      (AudienzzPageScope.maybeOf(context)?.isActive ?? true);
+
+  void _startReturnDwell(RemoteBannerAd ad) {
+    if (_returnDwell != null) {
+      return;
+    }
+    _returnDwell = Timer(SlotDistanceSettings.returnDwell, () {
+      _returnDwell = null;
+      final minSeconds = _distanceSettings?.refreshOnReturnMinSeconds;
+      if (_disposed ||
+          !identical(_ad, ad) ||
+          !_returnArmed ||
+          minSeconds == null) {
+        return;
+      }
+      // Still armed when it ends ineligible: the next eligible edge
+      // restarts it.
+      if (!_lastEligible) {
+        return;
+      }
+      _returnArmed = false;
+      unawaited(
+        adInstanceManager
+            .refreshBannerOnReturn(ad, minSeconds: minSeconds)
+            .catchError((_) {}),
+      );
+    });
+  }
+
+  void _disarmReturn() {
+    _returnArmed = false;
+    _returnDwell?.cancel();
+    _returnDwell = null;
+  }
+
+  /// Destroys the slot's ad (its OMID session ends with it) and builds an
+  /// unloaded one in its place: same request slot, so `au_slot` and
+  /// `hb_refresh_count` continue, and its first auction is reported as a
+  /// reload. It is lazy, so it requests nothing until it is back within the
+  /// prefetch distance. The slot keeps its height meanwhile.
+  void _clearSlot(double? distance) {
+    final slot = _ownedSlot;
+    if (slot == null) {
+      return;
+    }
+    AudienzzDiagnostics.log('slot', 'clear', {
+      'slot': widget.slotKey,
+      'config': widget.adConfigId,
+      'distance': distance?.round(),
+    });
+    if (widget.sizeToCreative) {
+      _clearedHeight = _deliveredSize?.height.toDouble() ?? _clearedHeight;
+    }
+    _retireCurrentAd();
+    _ownedSlot = slot;
+    _createAd(continuesSlot: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ad = _ad;
@@ -561,7 +754,7 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
         widget.sizeToCreative ? _deliveredSize?.height.toDouble() : null;
     return SizedBox(
       width: double.infinity,
-      height: delivered ?? widget.placeholderHeight,
+      height: delivered ?? _clearedHeight ?? widget.placeholderHeight,
       child: registered ? AdWidget(ad: ad) : null,
     );
   }

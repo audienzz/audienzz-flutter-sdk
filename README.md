@@ -542,6 +542,23 @@ Both delivery settings of a `RemoteBannerAd` come from the ad config only — `l
 > Reserve the expected dimensions from the first build, or use `AudienzzBanner`, which does this
 > for you. To request immediately regardless of position, set `lazyLoad: false` in the backend.
 
+#### Slot clearing and refresh on return (`AudienzzBanner`)
+
+Three more ad config fields, all off when absent or `null`, the same as in the native SDKs:
+
+| Field | What it does |
+|---|---|
+| `clearDistanceDp` | Farther than this from the visible area, the slot's ad is destroyed (its OMID session ends) and the slot keeps its height. Back within `prefetchDistanceDp`, a new auction runs in the **same** slot: same `au_slot`, `hb_refresh_count` +1, reported as a reload (`is_refresh=true`, `slot_reload=1`). Needs lazy loading and a value above both the prefetch and the return distance; otherwise it is ignored (`AUDZ slot config-invalid`). |
+| `refreshOnReturnMinSeconds` | A slot that still shows its ad refreshes when it comes back within the return distance, if the ad is at least this many seconds old. The first approach after a creative loads is not a return. |
+| `refreshOnReturnDistanceDp` | The distance that counts as "back"; absent: the prefetch distance. With `0` the slot has to be on screen and refresh-eligible for 1 s first, so a slot only scrolled past does not refresh. |
+
+Only `AudienzzBanner` does this: it owns its ads and can replace one. With `RemoteBannerAd` the app
+owns the ad, so these fields have no effect there. Keep the banner mounted for it to work: the
+distance is measured while it is laid out. A `ListView` disposes children beyond its `cacheExtent`
+(250 px by default), which already destroys their ads, and a kept-alive child that is not laid out
+cannot be measured; use a `Column` in a `SingleChildScrollView`, or a larger `cacheExtent`, for a
+clear distance to matter. Needs the native SDKs with the public slot hooks (not released yet).
+
 #### Fixed Size Banner
 The SDK uses the sizes defined in the remote configuration. Placed where the height is open (a
 `ListView`, a `Column`, a scroll view), `AdWidget` sizes itself: it reserves the first configured
