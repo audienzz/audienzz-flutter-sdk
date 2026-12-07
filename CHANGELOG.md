@@ -20,8 +20,8 @@
   it. `AudienzzAnchorController.setCollapsed`, and `onCollapseChanged` / `onClose` /
   `onAdSizeChanged` next to the usual ad callbacks. `RemoteAdConfiguration` keeps the backend
   `anchorConfig`. The plugins hand the anchor's ad config to the native SDK, which needs
-  `registerAdConfigs` and the native anchor: iOS SDK > 0.4.8 and Android SDK > 0.3.7 (unreleased,
-  audienzz/audienzz-ios-sdk#73, audienzz/audienzz-android-sdk#34).
+  `registerAdConfigs` and the native anchor: iOS SDK > 0.4.8 and Android SDK > 0.3.7 (
+  merged as audienzz/audienzz-ios-sdk#73 and audienzz/audienzz-android-sdk#34, not released yet).
 
 ## 0.3.5
 
