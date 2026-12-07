@@ -5,6 +5,7 @@ import 'package:audienzz_sdk_flutter/src/ads/implementation/remote_banner_ad.dar
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page.dart';
 import 'package:audienzz_sdk_flutter/src/widgets/ad_widget.dart';
 import 'package:flutter/scheduler.dart';
@@ -79,6 +80,7 @@ class AudienzzBanner extends StatefulWidget {
     required this.adConfigId,
     required this.slotKey,
     this.placeholderHeight = 250,
+    this.slotTargeting,
     this.sizeToCreative = true,
     this.controller,
     this.onAdLoaded,
@@ -109,6 +111,11 @@ class AudienzzBanner extends StatefulWidget {
   /// Once a creative is delivered the slot adopts its height, unless
   /// [sizeToCreative] is `false`.
   final double placeholderHeight;
+
+  /// Key-values for this slot only, e.g. `{'position': ['wideboard_3']}`,
+  /// over the ad config's own `targeting`. See [SlotTargeting]. Read when the
+  /// banner is created; changing it later does not rebuild the slot.
+  final Map<String, List<String>>? slotTargeting;
 
   /// Whether the slot resizes to the delivered creative's height. Defaults to
   /// `true` for every banner, fixed-size and adaptive alike, including
@@ -429,6 +436,7 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
     });
     final ad = RemoteBannerAd(
       configId: widget.adConfigId,
+      slotTargeting: widget.slotTargeting,
       // Lazy loading and the margin come from the ad config, else the SDK
       // defaults (lazy, 200). The sized placeholder is what makes lazy safe.
       // Explicit, not inherited. A banner created on a retained-but-unfocused

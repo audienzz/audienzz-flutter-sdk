@@ -282,6 +282,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
             if let slot = args["requestSlot"] as? String {
                 bannerAd.requestContext = AUAdRequestContext.forSlot(slot, pageKey: args["pageKey"] as? String)
             }
+            bannerAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
             manager.loadAd(ad: bannerAd)
             // Whether the native SDK keeps the ad across page returns; Dart rebuilds the view on a
             // return only when it does not.
@@ -342,6 +343,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 manager: manager
             )
 
+            rewardedAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
             manager.loadAd(ad: rewardedAd)
             result(nil)
 
@@ -410,6 +412,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
             if let slot = args["requestSlot"] as? String {
                 interstitialAd.requestContext = AUAdRequestContext.forInterstitial(slot)
             }
+            interstitialAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
             manager.loadAd(ad: interstitialAd)
             result(nil)
 

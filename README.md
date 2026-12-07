@@ -842,6 +842,26 @@ await AudienzzTargeting.removeExtData('category');
 await AudienzzTargeting.clearExtData();
 ```
 
+Per-slot key-values
+-------------------
+Key-values for **one** ad (e.g. the third wideboard on the home page) go on the ad itself, as
+`slotTargeting` on `AudienzzBanner`, `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`,
+`InterstitialAd` and `RewardedAd`:
+
+```dart
+AudienzzBanner(
+  adConfigId: '118',
+  slotKey: 'home-wideboard-3',
+  slotTargeting: {'position': ['wideboard_3']},
+)
+```
+
+They are sent with every auction to GAM and Prebid next to the global ones (a slot key overrides a
+global key of the same name for that ad), and read when the ad is loaded. Remote ads also take
+key-values from their ad config's `targeting` object (gallery ads included); a key set in the app
+wins. Needs native SDKs with per-slot key-values (not yet released); older ones ignore it. See
+`docs/ad-request-targeting.md`.
+
 Global OpenRTB config
 ---------------------
 ```dart

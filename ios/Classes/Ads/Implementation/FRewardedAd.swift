@@ -4,6 +4,8 @@ import AudienzziOSSDK
 
 class FRewardedAd: FBaseAd, FAd, FAdWithoutView, FDisposableAd, FullScreenContentDelegate {
     private let adUnitId: String
+    /// Per-ad key-values from Dart (`slotTargeting`); set before `load`.
+    var slotTargeting: [String: [String]] = [:]
     private let auConfigId: String
     private let apiParameters: [AUApi]
     private let videoProtocols: [AUVideoProtocols]
@@ -67,6 +69,7 @@ class FRewardedAd: FBaseAd, FAd, FAdWithoutView, FDisposableAd, FullScreenConten
         videoParameters.minDuration = videoDuration.min.intValue
         
         rewardedView = AURewardedView(configId: auConfigId, isLazyLoad: false)
+        FSlotTargeting.apply(slotTargeting, to: rewardedView)
         rewardedView?.frame = CGRect(origin: CGPoint(x: 0, y: 0), size: CGSize(width: rootViewController.view.frame.size.width, height: rootViewController.view.frame.size.height))
         rewardedView?.backgroundColor = .clear
         rewardedView?.videoParameters = videoParameters

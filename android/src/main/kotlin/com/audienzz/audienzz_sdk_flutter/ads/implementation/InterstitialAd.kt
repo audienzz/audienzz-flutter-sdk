@@ -42,6 +42,9 @@ class InterstitialAd(
 ) : OverlayAd() {
     var requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext()
 
+    /** Per-ad key-values from Dart (`slotTargeting`); set before `load`. */
+    var slotTargeting: Map<String, List<String>> = emptyMap()
+
     private var interstitialAd: AdManagerInterstitialAd? = null
 
     // GAM interstitials are single-use; guard against a silent second show().
@@ -115,6 +118,7 @@ class InterstitialAd(
             bannerParameters?.adSizes =
                 adSizes.map { AudienzzAdSize(width = it.width, height = it.height) }.toSet()
             customImpOrtbConfig?.let { impOrtbConfig = it }
+            FlutterSlotTargeting.apply(this, slotTargeting)
         }
 
 

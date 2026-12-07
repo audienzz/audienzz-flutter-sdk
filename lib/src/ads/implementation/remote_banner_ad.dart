@@ -4,6 +4,7 @@ import 'package:audienzz_sdk_flutter/src/ads/implementation/banner_ad.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_configuration.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
 import 'package:audienzz_sdk_flutter/src/utils/ad_size_mapper.dart';
 
@@ -34,7 +35,12 @@ final class RemoteBannerAd extends BannerAd {
     // platform.
     super.pageKey,
     super.startPublisherPaused,
+    Map<String, List<String>>? slotTargeting,
   }) : super(
+          slotTargeting: SlotTargeting.merge(
+            _getConfig(configId)?.targeting,
+            slotTargeting,
+          ),
           // GAM gets the GAM slot's sizes and Prebid gets Prebid's, the split
           // the native remote banners make. Feeding Prebid the GAM list asked
           // bidders for sizes the publisher kept out of header bidding.
@@ -74,6 +80,8 @@ final class RemoteBannerAd extends BannerAd {
     super.onAdRendered,
     super.pageKey,
   }) : super(
+          slotTargeting:
+              SlotTargeting.merge(_getConfig(configId)?.targeting, null),
           sizes: _getSizes(configId),
           prebidSizes: _getPrebidSizes(configId),
           headerBidding: _getPrebidSizes(configId) != null,

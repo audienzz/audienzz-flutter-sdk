@@ -1,6 +1,7 @@
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_config_data.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_gam_config.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_prebid_config.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 
 class RemoteAdConfiguration {
   const RemoteAdConfiguration({
@@ -8,6 +9,7 @@ class RemoteAdConfiguration {
     required this.config,
     required this.gamConfig,
     required this.prebidConfig,
+    this.targeting,
     this.anchorConfig,
   });
 
@@ -26,6 +28,7 @@ class RemoteAdConfiguration {
       prebidConfig: RemotePrebidConfig.fromJson(
         json['prebidConfig'] as Map<String, dynamic>,
       ),
+      targeting: SlotTargeting.fromJson(json['targeting']),
       anchorConfig: (json['anchorConfig'] as Map?)?.cast<String, dynamic>(),
     );
   }
@@ -34,6 +37,10 @@ class RemoteAdConfiguration {
   final RemoteAdConfigData config;
   final RemoteGamConfig gamConfig;
   final RemotePrebidConfig prebidConfig;
+
+  /// Key-values for this placement (proposed backend field), sent with every
+  /// auction of an ad built from this config. See [SlotTargeting].
+  final Map<String, List<String>>? targeting;
 
   /// The backend's settings for an anchor ad (position, control, colors), read
   /// by the native anchor that `AudienzzAnchorBanner` docks. Kept as the raw
@@ -45,6 +52,7 @@ class RemoteAdConfiguration {
         'config': config.toJson(),
         'gamConfig': gamConfig.toJson(),
         'prebidConfig': prebidConfig.toJson(),
+        if (targeting != null) 'targeting': targeting,
         if (anchorConfig != null) 'anchorConfig': anchorConfig,
       };
 }

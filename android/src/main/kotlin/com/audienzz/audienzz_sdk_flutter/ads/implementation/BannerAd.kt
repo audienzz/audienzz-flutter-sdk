@@ -119,6 +119,9 @@ class BannerAd(
         get() = adView?.adSizes?.toList().orEmpty()
     var requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext()
 
+    /** Per-ad key-values from Dart (`slotTargeting`); set before `load`. */
+    var slotTargeting: Map<String, List<String>> = emptyMap()
+
     private var adView: AdManagerAdView? = null
 
     /**
@@ -481,6 +484,7 @@ class BannerAd(
             // setAutoRefreshInterval expects seconds — divide by 1000.
             refreshTimeInterval?.let { setAutoRefreshInterval(it / 1000) }
             customImpOrtbConfig?.let { impOrtbConfig = it }
+            FlutterSlotTargeting.apply(this, slotTargeting)
         }
 
         currentAdView?.let { adView ->
