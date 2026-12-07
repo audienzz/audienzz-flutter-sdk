@@ -144,6 +144,13 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 anchorManager.setCollapsed(id.intValue, collapsed: collapsed)
             }
             result(nil)
+
+        case "setAnchorSlotTargeting":
+            if let args = call.arguments as? [String: Any],
+               let id = args["anchorId"] as? NSNumber {
+                anchorManager.setSlotTargeting(id.intValue, args["slotTargeting"])
+            }
+            result(nil)
             
         case "initialize":
             if let args = call.arguments as? [String: Any],

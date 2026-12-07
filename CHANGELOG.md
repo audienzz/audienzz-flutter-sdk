@@ -27,6 +27,11 @@
   over the ad config's new `targeting` object for remote and gallery ads. Sent to the plugins as
   `slotTargeting` and applied to the native ad before its first auction (GAM and Prebid). Takes
   effect with native SDKs that support per-slot key-values; older ones ignore it.
+- **`AudienzzAnchorBanner.slotTargeting`.** Per-slot key-values for an anchor, sent with
+  `attachAnchor`; a change while docked goes to the plugins as `setAnchorSlotTargeting` and applies
+  from the next auction without docking again. The anchor's ad config `targeting` stays. On Android
+  it needs `AudienzzAnchoredBannerView.setSlotTargeting` (Android SDK > 0.3.7, not merged yet);
+  older ones ignore it.
 
 ## 0.3.5
 

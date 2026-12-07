@@ -671,6 +671,7 @@ back empty.
 | `controlStyle` | backend, else `AnchorControlStyle.collapse` | `none`, `collapse` (tab that collapses / expands the ad), `close` (× that removes it for the app session) |
 | `collapsible` | backend, else `false` | asks Google for a collapsible banner (Google demand only; Google draws its own button, so the collapse tab is hidden) |
 | `colors` | backend, else system colors | `AnchorColors(background:, hairline:, tab:, icon:)`, each `AnchorColor(light: '#RRGGBB', dark: '#RRGGBB')` |
+| `slotTargeting` | the ad config's `targeting` | key-values for this anchor, as in [Per-slot key-values](#per-slot-key-values); a change applies from the next auction without docking again |
 
 Settings the app leaves `null` come from the ad config's backend `anchorConfig`. Collapse or expand
 from code with an `AudienzzAnchorController` (`controller.setCollapsed(true)`); `onCollapseChanged`,
@@ -846,7 +847,7 @@ Per-slot key-values
 -------------------
 Key-values for **one** ad (e.g. the third wideboard on the home page) go on the ad itself, as
 `slotTargeting` on `AudienzzBanner`, `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`,
-`InterstitialAd` and `RewardedAd`:
+`InterstitialAd`, `RewardedAd` and `AudienzzAnchorBanner`:
 
 ```dart
 AudienzzBanner(

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
 import 'package:flutter/widgets.dart';
@@ -99,6 +100,7 @@ class AudienzzAnchorBanner extends StatefulWidget {
     this.collapsible,
     this.colors,
     this.pageKey,
+    this.slotTargeting,
     this.controller,
     this.onAdLoaded,
     this.onAdFailedToLoad,
@@ -124,6 +126,12 @@ class AudienzzAnchorBanner extends StatefulWidget {
 
   /// The page the anchor belongs to, when it is not inside an `AudienzzPage`.
   final String? pageKey;
+
+  /// Key-values for this anchor only, e.g. `{'position': ['anchor_bottom']}`,
+  /// as on `BannerAd`. See [SlotTargeting]. The ad config's own `targeting`
+  /// stays, and a key set here wins over it. A change applies from the
+  /// anchor's next auction; the anchor is not docked again.
+  final Map<String, List<String>>? slotTargeting;
   final AudienzzAnchorController? controller;
 
   /// The ad's size, when known.
@@ -189,6 +197,14 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
     if (changed && _attached) {
       // Native docks a new anchor with the new settings.
       _attach();
+    } else if (_attached &&
+        !_sameTargeting(oldWidget.slotTargeting, widget.slotTargeting)) {
+      unawaited(
+        _invoke('setAnchorSlotTargeting', {
+          'anchorId': _anchorId,
+          'slotTargeting': SlotTargeting.normalize(widget.slotTargeting),
+        }),
+      );
     }
   }
 
@@ -258,6 +274,7 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
     }
     _attached = true;
     final colors = widget.colors?.toMap();
+    final slotTargeting = SlotTargeting.normalize(widget.slotTargeting);
     unawaited(
       _invoke('attachAnchor', {
         'anchorId': _anchorId,
@@ -268,6 +285,7 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         if (widget.controlStyle != null) 'control': widget.controlStyle!.name,
         if (widget.collapsible != null) 'collapsible': widget.collapsible,
         if (colors != null && colors.isNotEmpty) 'colors': colors,
+        if (slotTargeting.isNotEmpty) 'slotTargeting': slotTargeting,
       }),
     );
   }
@@ -346,6 +364,13 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
 
   static bool _sameColors(AnchorColors? a, AnchorColors? b) =>
       jsonEncode(a?.toMap()) == jsonEncode(b?.toMap());
+
+  static bool _sameTargeting(
+    Map<String, List<String>>? a,
+    Map<String, List<String>>? b,
+  ) =>
+      jsonEncode(SlotTargeting.normalize(a)) ==
+      jsonEncode(SlotTargeting.normalize(b));
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
