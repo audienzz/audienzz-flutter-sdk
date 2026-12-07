@@ -8,6 +8,7 @@ class RemoteAdConfiguration {
     required this.config,
     required this.gamConfig,
     required this.prebidConfig,
+    this.anchorConfig,
   });
 
   factory RemoteAdConfiguration.fromJson(Map<String, dynamic> json) {
@@ -25,6 +26,7 @@ class RemoteAdConfiguration {
       prebidConfig: RemotePrebidConfig.fromJson(
         json['prebidConfig'] as Map<String, dynamic>,
       ),
+      anchorConfig: (json['anchorConfig'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
@@ -33,10 +35,16 @@ class RemoteAdConfiguration {
   final RemoteGamConfig gamConfig;
   final RemotePrebidConfig prebidConfig;
 
+  /// The backend's settings for an anchor ad (position, control, colors), read
+  /// by the native anchor that `AudienzzAnchorBanner` docks. Kept as the raw
+  /// JSON: Dart only hands it on, so a field the backend adds needs no release.
+  final Map<String, dynamic>? anchorConfig;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'config': config.toJson(),
         'gamConfig': gamConfig.toJson(),
         'prebidConfig': prebidConfig.toJson(),
+        if (anchorConfig != null) 'anchorConfig': anchorConfig,
       };
 }

@@ -536,9 +536,14 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         let width = adaptiveBannerConfig?["widthStrategy"] as? String == "CUSTOM" && customWidth > 0
             ? CGFloat(customWidth) : (available > 0 ? available : UIScreen.main.bounds.width)
         let maxHeight = (adaptiveBannerConfig?["maxHeight"] as? NSNumber)?.doubleValue ?? 0
-        let adaptive = maxHeight > 0
-            ? inlineAdaptiveBanner(width: width, maxHeight: CGFloat(maxHeight))
-            : currentOrientationInlineAdaptiveBanner(width: width)
+        let anchored = (adaptiveBannerConfig?["type"] as? String)?.uppercased() == "ANCHORED"
+        // ANCHORED used to fall through to inline here. Large anchored, as in the native SDKs and
+        // the Android plugin: 50-150 pt, at most 20% of the screen height.
+        let adaptive = anchored
+            ? largeAnchoredAdaptiveBanner(width: width)
+            : maxHeight > 0
+                ? inlineAdaptiveBanner(width: width, maxHeight: CGFloat(maxHeight))
+                : currentOrientationInlineAdaptiveBanner(width: width)
         // GADBannerView.adSize's setter can issue its own request after a creative has shown.
         // GAM's resize API explicitly does not. Keep the nonzero placeholder on AUBannerView:
         // changing Google's frame here would convert this descriptor back to a fixed size.

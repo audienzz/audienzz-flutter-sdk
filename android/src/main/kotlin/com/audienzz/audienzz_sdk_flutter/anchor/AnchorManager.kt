@@ -1,0 +1,155 @@
+package com.audienzz.audienzz_sdk_flutter.anchor
+
+import android.app.Activity
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.LoadAdError
+import io.flutter.plugin.common.MethodChannel
+import org.audienzz.mobile.AudienzzAnchoredBannerView
+import org.audienzz.mobile.AudienzzPrebidMobile
+
+/**
+ * The anchors Dart's `AudienzzAnchorBanner` widgets asked for. Each one is a native
+ * [AudienzzAnchoredBannerView] docked to the activity's content view, so the FlutterView shrinks
+ * by its height. Dart fetches the ad configs itself, so the one an anchor needs is handed to the
+ * native SDK first ([AudienzzPrebidMobile.registerAdConfigs]).
+ */
+internal class AnchorManager(private val channel: MethodChannel) {
+
+    /** What Dart sent, kept to dock the anchor again on a new activity (configuration change). */
+    private data class Request(
+        val id: Int,
+        val adConfigId: String,
+        val pageKey: String?,
+        val position: String?,
+        val control: String?,
+        val collapsible: Boolean?,
+        val colors: Map<*, *>?,
+    )
+
+    private var activity: Activity? = null
+    private val requests = linkedMapOf<Int, Request>()
+    private val anchors = mutableMapOf<Int, AudienzzAnchoredBannerView>()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun setActivity(activity: Activity?) {
+        if (activity === this.activity) return
+        anchors.keys.toList().forEach { undock(it) }
+        this.activity = activity
+        if (activity != null) requests.values.forEach { dock(it) }
+    }
+
+    fun attach(args: Map<*, *>): Boolean {
+        val id = (args["anchorId"] as? Number)?.toInt() ?: return false
+        val adConfigId = args["adConfigId"] as? String ?: return false
+        (args["adConfig"] as? String)?.let { AudienzzPrebidMobile.registerAdConfigs(it) }
+        detach(id)
+        val request = Request(
+            id = id,
+            adConfigId = adConfigId,
+            pageKey = args["pageKey"] as? String,
+            position = args["position"] as? String,
+            control = args["control"] as? String,
+            collapsible = args["collapsible"] as? Boolean,
+            colors = args["colors"] as? Map<*, *>,
+        )
+        requests[id] = request
+        dock(request)
+        return true
+    }
+
+    fun detach(id: Int) {
+        requests.remove(id)
+        undock(id)
+    }
+
+    fun setCollapsed(id: Int, collapsed: Boolean) {
+        anchors[id]?.setCollapsed(collapsed)
+    }
+
+    fun disposeAll() {
+        requests.keys.toList().forEach { detach(it) }
+    }
+
+    private fun dock(request: Request) {
+        val activity = activity ?: run {
+            Log.w(TAG, "No activity yet; anchor ${request.id} docks when one attaches")
+            return
+        }
+        val id = request.id
+        val view = AudienzzAnchoredBannerView(activity, request.adConfigId)
+        // Only what the app set: an unset value is left to the backend anchorConfig.
+        when (request.position) {
+            "top" -> view.position = AudienzzAnchoredBannerView.Position.TOP
+            "bottom" -> view.position = AudienzzAnchoredBannerView.Position.BOTTOM
+        }
+        when (request.control) {
+            "none" -> view.controlStyle = AudienzzAnchoredBannerView.ControlStyle.NONE
+            "collapse" -> view.controlStyle = AudienzzAnchoredBannerView.ControlStyle.COLLAPSE
+            "close" -> view.controlStyle = AudienzzAnchoredBannerView.ControlStyle.CLOSE
+        }
+        request.collapsible?.let { view.collapsible = it }
+        view.appearance = appearance(request.colors)
+        // Must precede attach, which is where the ad joins the page.
+        request.pageKey?.let { view.setScreen(it) }
+
+        view.adListener = object : AdListener() {
+            override fun onAdLoaded() {
+                val size = view.banner?.getAdSize()
+                emit(id, "onAdLoaded", mapOf("width" to size?.width, "height" to size?.height))
+            }
+
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                emit(id, "onAdFailedToLoad", mapOf("code" to error.code, "message" to error.message))
+            }
+
+            override fun onAdClicked() = emit(id, "onAdClicked")
+            override fun onAdOpened() = emit(id, "onAdOpened")
+            override fun onAdClosed() = emit(id, "onAdClosed")
+            override fun onAdImpression() = emit(id, "onAdImpression")
+        }
+        view.onAdSizeChanged = { size ->
+            emit(id, "onAdSizeChanged", mapOf("width" to size.width, "height" to size.height))
+        }
+        view.onCollapseChanged = { emit(id, "onCollapseChanged", mapOf("collapsed" to it)) }
+        view.onClose = { emit(id, "onClose") }
+
+        anchors[id] = view
+        view.attach(activity)
+    }
+
+    private fun undock(id: Int) {
+        val view = anchors.remove(id) ?: return
+        view.adListener = null
+        view.onAdSizeChanged = null
+        view.onCollapseChanged = null
+        view.onClose = null
+        view.detach()
+    }
+
+    private fun appearance(colors: Map<*, *>?) = AudienzzAnchoredBannerView.Appearance().apply {
+        fun color(key: String): AudienzzAnchoredBannerView.AnchorColor? {
+            val pair = colors?.get(key) as? Map<*, *> ?: return null
+            return AudienzzAnchoredBannerView.AnchorColor.fromHex(
+                pair["light"] as? String,
+                pair["dark"] as? String,
+            )
+        }
+        background = color("background")
+        hairline = color("hairline")
+        tab = color("tab")
+        icon = color("icon")
+    }
+
+    private fun emit(id: Int, event: String, extra: Map<String, Any?> = emptyMap()) {
+        val args = mapOf("anchorId" to id, "eventName" to event) + extra
+        main.post { channel.invokeMethod(ON_ANCHOR_EVENT, args) }
+    }
+
+    companion object {
+        private const val TAG = "AudienzzAnchor"
+        private const val ON_ANCHOR_EVENT = "onAnchorEvent"
+    }
+}
