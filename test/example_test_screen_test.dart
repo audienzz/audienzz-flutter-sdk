@@ -100,7 +100,8 @@ void main() {
         expect(args['refreshTimeInterval'], 7000);
         expect(args['smartRefresh'], isTrue);
         expect(args['isLazyLoad'], isTrue);
-        expect(args['prefetchMargin'], 200);
+        // The fixture sets no prefetchDistanceDp: no prefetch.
+        expect(args['prefetchMargin'], 0);
         // No onAdLoaded has been delivered. A lazy ad must already be mounted
         // so native prefetch can evaluate its position and start the first request.
         expect(find.byType(AdWidget), findsOneWidget);
