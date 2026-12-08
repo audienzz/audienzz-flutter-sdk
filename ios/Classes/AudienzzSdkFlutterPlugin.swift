@@ -271,7 +271,9 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 // Absent from Dart unless on (gallery ads).
                 keepsAdAcrossPages: args["keepsAdAcrossPages"] as? Bool ?? false,
                 // Absent from Dart unless on (gallery ads).
-                galleryMode: args["galleryMode"] as? Bool ?? false
+                galleryMode: args["galleryMode"] as? Bool ?? false,
+                scrollAwareLoading: args["scrollAwareLoading"] as? Bool ?? false,
+                scrollMinDwellMillis: args["scrollMinDwellMs"] as? Int ?? 1_000
             )
 
             // Before loadAd: an eager banner requests as soon as it loads, so a
@@ -465,6 +467,17 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                     )
                 )
             }
+
+        case "setBannerLoadGate":
+            if let args = call.arguments as? [String: Any],
+               let adId = args["adId"] as? NSNumber,
+               let bannerAd = manager.ad(for: adId) as? FBannerAd {
+                bannerAd.setLoadGate(
+                    hold: args["hold"] as? Bool ?? false,
+                    inZone: args["inZone"] as? Bool ?? false
+                )
+            }
+            result(nil)
 
         case "setBannerViewportVisible":
             if let args = call.arguments as? [String: Any],

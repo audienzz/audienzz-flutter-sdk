@@ -541,6 +541,28 @@ Both delivery settings of a `RemoteBannerAd` come from the ad config only — `l
 > Reserve the expected dimensions from the first build, or use `AudienzzBanner`, which does this
 > for you. To request immediately regardless of position, set `lazyLoad: false` in the backend.
 
+#### Scroll-aware loading
+
+> Needs native SDKs newer than Android `0.3.7` / iOS `0.4.8` (not released yet). Off by default.
+
+Turned on per placement in the ad config (`scrollAwareLoading: true`, optional
+`scrollMinDwellMs`, default `1000`). Lazy banners only. With it on:
+
+- **No request while the reader flings past the slot.** `AdWidget` measures how fast the slot
+  moves on screen; faster than `(screen height + slot height) / minimum dwell` (about 1100 px/s on
+  an 850 px screen with a 250 px slot) holds its first load, page reload and refresh. Reading
+  speed (under 400 px/s) never holds, and a fling the list's physics will stop with the slot on
+  screen is not held either. The slot is re-evaluated when scrolling slows down or stops.
+- **No request for a slot outside the prefetch distance**, and a request whose slot left it
+  before Prebid answered is dropped before GAM is asked.
+- **`AudienzzBanner` keeps its ad when a list recycles the slot.** A `ListView` disposes items
+  that scroll out of its cache; the banner now parks its ad (up to 8 per page) and takes it back,
+  creative and size included, when the slot is built again — no new request. Parked ads are
+  disposed when the page is left. A plain `RemoteBannerAd` you own keeps the lifecycle you give it.
+
+With diagnostics on, look for `AUDZ load gate`, `AUDZ slot park` / `adopt`, and the native
+`AUDZ load hold|release|drop` lines.
+
 #### Fixed Size Banner
 The SDK uses the sizes defined in the remote configuration. Placed where the height is open (a
 `ListView`, a `Column`, a scroll view), `AdWidget` sizes itself: it reserves the first configured

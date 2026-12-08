@@ -6,11 +6,13 @@ import 'package:audienzz_sdk_flutter/src/ads/implementation/banner_ad.dart';
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
 import 'package:audienzz_sdk_flutter/src/constants/constants.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
+import 'package:audienzz_sdk_flutter/src/refresh/scroll_motion.dart';
 import 'package:audienzz_sdk_flutter/src/refresh/smart_refresh_policy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 const _messageCodec = StandardMessageCodec();
@@ -120,6 +122,166 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
     setState(() => _viewEpoch = epoch);
   }
 
+  // ── Scroll-aware loading ──
+  //
+  // The native views cannot see a Flutter scroll, so this widget measures the
+  // slot's own speed on screen and tells native whether to hold its requests
+  // (`hold`) and whether the slot is near the viewport (`inZone`). Native
+  // decides what to do with that; see BannerAd.scrollAwareLoading.
+
+  ScrollPosition? _motionPosition;
+  ScrollMotionTracker? _motionTracker;
+  LoadGate? _lastGate;
+  bool _motionSampleScheduled = false;
+  Timer? _motionIdleTimer;
+  double? _lastMotionTop;
+  double _viewportHeight = 0;
+
+  /// The ad as a scroll-aware lazy banner, or null when it doesn't apply.
+  BannerAd? get _scrollAwareBanner {
+    final ad = widget.ad;
+    return ad is BannerAd && ad.scrollAwareLoading && ad.isLazyLoad ? ad : null;
+  }
+
+  /// Follows the nearest vertical scrollable, re-resolved whenever the
+  /// dependencies change (a new controller, a new list).
+  void _syncMotionObservation() {
+    final banner = _scrollAwareBanner;
+    ScrollPosition? position;
+    if (banner != null) {
+      var scrollable = Scrollable.maybeOf(context);
+      while (scrollable != null &&
+          axisDirectionToAxis(scrollable.axisDirection) != Axis.vertical) {
+        scrollable = Scrollable.maybeOf(scrollable.context);
+      }
+      position = scrollable?.position;
+      _motionTracker ??= ScrollMotionTracker(
+        prefetchMargin: banner.prefetchMargin.toDouble(),
+        minDwellMs: banner.scrollMinDwellMs,
+      );
+    }
+    if (!identical(position, _motionPosition)) {
+      _motionPosition?.removeListener(_scheduleMotionSample);
+      _motionPosition = position;
+      _motionPosition?.addListener(_scheduleMotionSample);
+    }
+    if (banner != null) {
+      _scheduleMotionSample();
+    }
+  }
+
+  /// At most one sample per frame, taken after layout so the geometry is the
+  /// one on screen.
+  void _scheduleMotionSample() {
+    if (_motionSampleScheduled) return;
+    _motionSampleScheduled = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _motionSampleScheduled = false;
+        if (mounted) _sampleMotion();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _sampleMotion() {
+    final banner = _scrollAwareBanner;
+    final tracker = _motionTracker;
+    if (banner == null || tracker == null) return;
+    if (adInstanceManager.adIdFor(banner) == null) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final gate = tracker.sample(
+      time: SchedulerBinding.instance.currentFrameTimeStamp,
+      slotTop: top,
+      slotHeight: box.size.height,
+      viewportHeight: _viewportHeight,
+      projectTravel: _projectedTravel,
+    );
+    if (_lastMotionTop != top) {
+      _lastMotionTop = top;
+      _motionIdleTimer?.cancel();
+      _motionIdleTimer = Timer(ScrollMotionPolicy.idle, _onMotionIdle);
+    }
+    // A slot attached mid-fling (built, or taken back from the parking lot,
+    // while the list is still moving) has one position and no speed yet.
+    // Reporting it now would say "not holding" for a slot flying past; wait
+    // for the next frame's speed, or for the idle timer if the list stops.
+    final scrolling = _motionPosition?.isScrollingNotifier.value ?? false;
+    if (_lastGate == null && scrolling && tracker.velocity == 0) {
+      return;
+    }
+    _publishGate(banner, gate, speed: tracker.velocity.abs());
+  }
+
+  /// How far motion at [slotVelocity] (on screen, signed) would still carry
+  /// the slot before it stops, from the list's own scroll physics — the same
+  /// fling curve the list will run when the finger lifts. As on the native
+  /// SDKs, a drag is projected as if released now.
+  double _projectedTravel(double slotVelocity) {
+    final position = _motionPosition;
+    if (position == null || !position.hasPixels) return 0;
+    // Content moves opposite to the scroll offset in a downward list.
+    final down = position.axisDirection != AxisDirection.up;
+    final scrollVelocity = down ? -slotVelocity : slotVelocity;
+    final simulation =
+        position.physics.createBallisticSimulation(position, scrollVelocity);
+    if (simulation == null) return 0;
+    final travel = simulation.x(10) - position.pixels;
+    return down ? -travel : travel;
+  }
+
+  void _onMotionIdle() {
+    _motionIdleTimer = null;
+    final banner = _scrollAwareBanner;
+    final tracker = _motionTracker;
+    final top = _lastMotionTop;
+    if (!mounted || banner == null || tracker == null || top == null) return;
+    tracker.settle();
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    _publishGate(
+      banner,
+      tracker.gate(
+        slotTop: top,
+        slotHeight: box.size.height,
+        viewportHeight: _viewportHeight,
+      ),
+      speed: 0,
+    );
+  }
+
+  void _publishGate(BannerAd banner, LoadGate gate, {required double speed}) {
+    if (gate == _lastGate) return;
+    _lastGate = gate;
+    unawaited(
+      adInstanceManager.setBannerLoadGate(
+        banner,
+        hold: gate.hold,
+        inZone: gate.inZone,
+      ),
+    );
+    AudienzzDiagnostics.log('load', 'gate', {
+      'hold': gate.hold,
+      'inZone': gate.inZone,
+      'v': speed.round(),
+    });
+  }
+
+  /// The slot is leaving this widget: out of range, and nothing to hold.
+  void _releaseGate(BannerAd? banner) {
+    _motionIdleTimer?.cancel();
+    _motionIdleTimer = null;
+    if (banner != null && _lastGate != null) {
+      unawaited(
+        adInstanceManager.setBannerLoadGate(banner, hold: false, inZone: false),
+      );
+    }
+    _lastGate = null;
+    _lastMotionTop = null;
+    _motionTracker = null;
+  }
+
   /// The ad as a smart-refresh banner, or null when smart refresh doesn't apply.
   BannerAd? get _smartRefreshBanner {
     final ad = widget.ad;
@@ -143,6 +305,12 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
     adInstanceManager.pageEpoch.addListener(_onPageEpochChanged);
 
     _syncVisibilityObservation();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotionObservation();
   }
 
   /// Starts or stops the poll and the lifecycle observer to match the ad this
@@ -198,6 +366,9 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
         adInstanceManager.setBannerViewportVisible(previous, visible: false),
       );
     }
+    _releaseGate(
+      previous is BannerAd && previous.scrollAwareLoading ? previous : null,
+    );
     final previousId = adInstanceManager.adIdFor(previous);
     if (previousId != null) {
       adInstanceManager.unmountWidgetAdId(previousId);
@@ -208,6 +379,7 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
     }
     _lastReportedVisible = null;
     _syncVisibilityObservation();
+    _syncMotionObservation();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _evaluateVisibility();
     });
@@ -228,6 +400,9 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
         adInstanceManager.setBannerViewportVisible(banner, visible: false),
       );
     }
+    _releaseGate(_scrollAwareBanner);
+    _motionPosition?.removeListener(_scheduleMotionSample);
+    _motionPosition = null;
     adInstanceManager.pageEpoch.removeListener(_onPageEpochChanged);
     // Keyed off the timer, not off the current ad: the ad may have been swapped
     // for a non-smart one, in which case the observer was already removed.
@@ -476,6 +651,9 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
       _screenSize = MediaQuery.sizeOf(context);
       _route = ModalRoute.of(context);
     }
+    if (_scrollAwareBanner != null) {
+      _viewportHeight = MediaQuery.sizeOf(context).height;
+    }
 
     if (_adIdAlreadyMounted) {
       throw FlutterError.fromParts(
@@ -621,8 +799,7 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
           // doesn't change frame-to-frame, so skipping the fence sync has no
           // visible effect. The Stack spinner overlay works correctly because
           // TLHC allows Flutter to render above the texture layer.
-          final platformViewService =
-              PlatformViewsService.initAndroidView(
+          final platformViewService = PlatformViewsService.initAndroidView(
             id: params.id,
             viewType: Constants.nativeViewName,
             layoutDirection: TextDirection.ltr,

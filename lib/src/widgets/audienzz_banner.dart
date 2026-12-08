@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
+import 'package:audienzz_sdk_flutter/src/ads/implementation/banner_ad.dart';
 import 'package:audienzz_sdk_flutter/src/ads/implementation/remote_banner_ad.dart';
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
@@ -8,6 +9,7 @@ import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
 import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page.dart';
 import 'package:audienzz_sdk_flutter/src/widgets/ad_widget.dart';
+import 'package:audienzz_sdk_flutter/src/widgets/parked_banners.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -142,8 +144,25 @@ class AudienzzBanner extends StatefulWidget {
   State<AudienzzBanner> createState() => _AudienzzBannerState();
 }
 
+/// Routes an ad's callbacks to whichever slot state currently owns it.
+///
+/// An ad's callbacks are fixed when it is created. With list recycling, the ad
+/// can outlive the state that created it and be adopted by a new one (see
+/// [ParkedBanners]); its callbacks must reach the adopter, and a parked ad's
+/// must reach nobody.
+class _AdRelay {
+  _AudienzzBannerState? state;
+  int owner = 0;
+}
+
 class _AudienzzBannerState extends State<AudienzzBanner> {
   RemoteBannerAd? _ad;
+  _AdRelay? _relay;
+
+  /// The page this slot was last synced with, cached for [dispose], which can
+  /// no longer look it up.
+  String? _pageId;
+  bool _pageActive = false;
 
   /// Size of the creative currently on screen, from the platform.
   AdSize? _deliveredSize;
@@ -293,7 +312,29 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
     }
     _disposed = true;
     final ad = _ad;
+    final relay = _relay;
     _ad = null;
+    _relay = null;
+    if (ad != null && relay != null && _canPark(ad)) {
+      // A list recycled the slot while its page is still in front. Keep the
+      // ad: AdWidget has already told native the slot is out of range, so a
+      // request still in flight is dropped before GAM, and a delivered
+      // creative waits for the slot to come back instead of being thrown away.
+      relay.state = null;
+      ParkedBanners.instance.park(
+        _pageId!,
+        _ownedSlot!,
+        ParkedBanner(
+          ad: ad,
+          relay: relay,
+          deliveredSize: _deliveredSize,
+          publisherStopped: _publisherStopped,
+          coverRequested: _coverRequested,
+        ),
+      );
+      super.dispose();
+      return;
+    }
     // Unawaited on purpose: dispose cannot be async, and the ad's own teardown
     // retires the scheduler and cancels callbacks. Errors are swallowed rather
     // than thrown into the framework's disposal path.
@@ -329,8 +370,20 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
     _syncWithPage();
   }
 
+  /// Whether a slot being disposed may keep its ad for a later rebuild: only
+  /// with scroll-aware loading on, on a page still in front, for an ad native
+  /// has registered.
+  bool _canPark(RemoteBannerAd ad) =>
+      ad.scrollAwareLoading &&
+      _pageActive &&
+      _pageId != null &&
+      _ownedSlot != null &&
+      adInstanceManager.adIdFor(ad) != null;
+
   void _syncWithPage() {
     final scope = AudienzzPageScope.maybeOf(context);
+    _pageId = scope?.page.id;
+    _pageActive = scope?.isActive ?? false;
     if (scope == null) {
       assert(() {
         debugPrint(
@@ -378,7 +431,52 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
     }
     _retireCurrentAd();
     _ownedSlot = slot;
-    _createAd();
+    if (!_adoptParked(scope.page.id, slot)) {
+      _createAd();
+    }
+  }
+
+  /// Takes back the ad this slot parked when a list recycled it: no new
+  /// request, the delivered creative and its size come back with it.
+  bool _adoptParked(String pageId, String slot) {
+    final parked = ParkedBanners.instance.take(pageId, slot);
+    if (parked == null) {
+      return false;
+    }
+    final relay = parked.relay as _AdRelay;
+    _ownerGeneration++;
+    relay
+      ..state = this
+      ..owner = _ownerGeneration;
+    _relay = relay;
+    _ad = parked.ad;
+    _deliveredSize = parked.deliveredSize;
+    AudienzzDiagnostics.log('slot', 'adopt', {
+      'slot': widget.slotKey,
+      'config': widget.adConfigId,
+      'page': pageId,
+      'size': parked.deliveredSize == null
+          ? null
+          : '${parked.deliveredSize!.width}x${parked.deliveredSize!.height}',
+    });
+    // This slot's standing intent wins over the one the ad was parked with.
+    if (parked.publisherStopped != _publisherStopped) {
+      unawaited(
+        _publisherStopped
+            ? parked.ad.pauseAutoRefresh()
+            : parked.ad.resumeAutoRefresh(),
+      );
+    }
+    if (parked.coverRequested != _coverRequested) {
+      parked.ad.reportObscured(_coverRequested);
+    }
+    if (_deliveredSize != null) {
+      _notifySizeListeners(widget.controller);
+    }
+    if (mounted) {
+      setState(() {});
+    }
+    return true;
   }
 
   /// Disposes the ad this slot owns, if any, without touching the slot's
@@ -389,6 +487,8 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       return;
     }
     _ad = null;
+    _relay?.state = null;
+    _relay = null;
     final hadSize = _deliveredSize != null;
     _deliveredSize = null;
     _sizeLookup++;
@@ -434,6 +534,10 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       'paused': _publisherStopped,
       'gen': owner,
     });
+    final relay = _AdRelay()
+      ..state = this
+      ..owner = owner;
+    _relay = relay;
     final ad = RemoteBannerAd(
       configId: widget.adConfigId,
       slotTargeting: widget.slotTargeting,
@@ -447,73 +551,87 @@ class _AudienzzBannerState extends State<AudienzzBanner> {
       // so a stop replayed after `load()` arrived too late for a slot the
       // publisher had already stopped.
       startPublisherPaused: _publisherStopped,
-      onAdSizeChanged: (ad, size) {
-        if (_disposed || _ownerGeneration != owner || !identical(_ad, ad)) {
-          return;
-        }
-        // A pushed size is newer than any lookup still in flight.
-        _sizeLookup++;
-        _adoptSize(size, source: 'push');
-      },
-      onAdLoaded: (loadedAd) async {
-        // A response can arrive after this state was disposed, or after the
-        // slot was replaced. Neither may touch the replacement.
-        if (_disposed || _ownerGeneration != owner) {
-          return;
-        }
-        // Read the delivered size on EVERY load, refreshes included: a
-        // multi-size placement can serve a different size each time, and
-        // Android reports it only through this lookup. Reject a retired
-        // owner's reply, and a reply overtaken by a later delivery or push.
-        final lookup = ++_sizeLookup;
-        AdSize? size;
-        try {
-          size = await loadedAd.getPlatformAdSize();
-        } on Object catch (_) {
-          // Keep the current height if the lookup fails; the ad still loaded.
-        }
-        if (_disposed ||
-            _ownerGeneration != owner ||
-            !identical(_ad, loadedAd)) {
-          return;
-        }
-        if (size != null && lookup == _sizeLookup) {
-          _adoptSize(size, source: 'load');
-        }
-        widget.onAdLoaded?.call(widget);
-      },
-      onAdFailedToLoad: (failed, error) {
-        if (_disposed || _ownerGeneration != owner) {
-          return;
-        }
-        // Two different failures arrive here and they are NOT the same thing.
-        //
-        // A setup failure — no remote configuration for this placement,
-        // initialization still in flight — happens before native registers
-        // anything. There is no owner to keep and nothing to dispose, so the
-        // slot is released and an ordinary rebuild can try again. That is the
-        // case the recovery was written for: RemoteBannerAd reports it here and
-        // returns normally rather than failing the Future.
-        //
-        // An ordinary delivery failure — a Google no-fill, a transport error —
-        // happens to a REGISTERED owner that still holds its native scheduler
-        // and, on a failed refresh, its displayed creative. Releasing the slot
-        // there abandoned that owner in the instance manager (nothing disposed
-        // it, so a rebuild registered a second one alongside it) and turned
-        // every parent rebuild into an unbounded first-load retry outside the
-        // scheduler's own policy.
-        final registered = adInstanceManager.adIdFor(failed) != null;
-        if (!registered) {
-          setState(() {
-            _ad = null;
-            _ownedSlot = null;
-          });
-        }
-        widget.onAdFailedToLoad?.call(widget, error);
-      },
+      onAdSizeChanged: (ad, size) =>
+          relay.state?._onAdSizeChanged(relay, ad, size),
+      onAdLoaded: (loadedAd) async => relay.state?._onAdLoaded(relay, loadedAd),
+      onAdFailedToLoad: (failed, error) =>
+          relay.state?._onAdFailedToLoad(relay, failed, error),
     );
     adInstanceManager.bindRequestSlot(ad, this);
     _ad = ad;
+    _startLoad(ad, owner);
+  }
+
+  bool _isCurrentOwner(_AdRelay relay) =>
+      !_disposed && identical(_relay, relay) && _ownerGeneration == relay.owner;
+
+  void _onAdSizeChanged(_AdRelay relay, BannerAd ad, AdSize size) {
+    if (!_isCurrentOwner(relay) || !identical(_ad, ad)) {
+      return;
+    }
+    // A pushed size is newer than any lookup still in flight.
+    _sizeLookup++;
+    _adoptSize(size, source: 'push');
+  }
+
+  Future<void> _onAdLoaded(_AdRelay relay, BannerAd loadedAd) async {
+    // A response can arrive after this state was disposed, or after the
+    // slot was replaced. Neither may touch the replacement.
+    if (!_isCurrentOwner(relay)) {
+      return;
+    }
+    // Read the delivered size on EVERY load, refreshes included: a
+    // multi-size placement can serve a different size each time, and
+    // Android reports it only through this lookup. Reject a retired
+    // owner's reply, and a reply overtaken by a later delivery or push.
+    final lookup = ++_sizeLookup;
+    AdSize? size;
+    try {
+      size = await loadedAd.getPlatformAdSize();
+    } on Object catch (_) {
+      // Keep the current height if the lookup fails; the ad still loaded.
+    }
+    if (!_isCurrentOwner(relay) || !identical(_ad, loadedAd)) {
+      return;
+    }
+    if (size != null && lookup == _sizeLookup) {
+      _adoptSize(size, source: 'load');
+    }
+    widget.onAdLoaded?.call(widget);
+  }
+
+  void _onAdFailedToLoad(_AdRelay relay, BannerAd failed, AdError? error) {
+    if (!_isCurrentOwner(relay)) {
+      return;
+    }
+    // Two different failures arrive here and they are NOT the same thing.
+    //
+    // A setup failure — no remote configuration for this placement,
+    // initialization still in flight — happens before native registers
+    // anything. There is no owner to keep and nothing to dispose, so the
+    // slot is released and an ordinary rebuild can try again. That is the
+    // case the recovery was written for: RemoteBannerAd reports it here and
+    // returns normally rather than failing the Future.
+    //
+    // An ordinary delivery failure — a Google no-fill, a transport error —
+    // happens to a REGISTERED owner that still holds its native scheduler
+    // and, on a failed refresh, its displayed creative. Releasing the slot
+    // there abandoned that owner in the instance manager (nothing disposed
+    // it, so a rebuild registered a second one alongside it) and turned
+    // every parent rebuild into an unbounded first-load retry outside the
+    // scheduler's own policy.
+    final registered = adInstanceManager.adIdFor(failed) != null;
+    if (!registered) {
+      setState(() {
+        _ad = null;
+        _relay = null;
+        _ownedSlot = null;
+      });
+    }
+    widget.onAdFailedToLoad?.call(widget, error);
+  }
+
+  void _startLoad(RemoteBannerAd ad, int owner) {
     unawaited(
       ad
           .load()

@@ -572,6 +572,10 @@ final class AdInstanceManager {
             'adaptiveBannerConfig': ad.adaptiveBannerConfig!.toJson(),
           'isLazyLoad': ad.isLazyLoad,
           'smartRefresh': ad.smartRefresh,
+          // Absent unless on, so an older plugin and every banner that does
+          // not use it are unchanged.
+          if (ad.scrollAwareLoading) 'scrollAwareLoading': true,
+          if (ad.scrollAwareLoading) 'scrollMinDwellMs': ad.scrollMinDwellMs,
           // Applied by the plugin BEFORE it starts the request, so an already
           // stopped slot does not issue one on the way in.
           if (ad.startPublisherPaused) 'publisherPaused': true,
@@ -997,6 +1001,24 @@ final class AdInstanceManager {
     return methodChannel.invokeMethod<void>(
       'disposeAd',
       {'adId': adId},
+    );
+  }
+
+  /// Scroll-aware loading: what the widget sees of the reader's scrolling,
+  /// which native geometry cannot. [hold]: scrolling past too fast to become
+  /// viewable. [inZone]: within the prefetch distance of the viewport.
+  Future<void> setBannerLoadGate(
+    BannerAd ad, {
+    required bool hold,
+    required bool inZone,
+  }) {
+    final adId = adIdFor(ad);
+    if (adId == null || !ad.scrollAwareLoading) {
+      return Future<void>.value();
+    }
+    return methodChannel.invokeMethod<void>(
+      'setBannerLoadGate',
+      {'adId': adId, 'hold': hold, 'inZone': inZone},
     );
   }
 

@@ -58,6 +58,8 @@ class BannerAd extends AdWithView {
     this.keepsAdAcrossPages = false,
     this.galleryMode = false,
     this.slotTargeting = const {},
+    this.scrollAwareLoading = false,
+    this.scrollMinDwellMs = 1000,
   }) : isLazyLoad = _resolveLazyLoad(isLazyLoad, smartRefresh);
 
   // On Flutter, lazy load relies on smartRefresh's Flutter-side visibility
@@ -97,6 +99,17 @@ class BannerAd extends AdWithView {
   /// reported, while refresh, pages and targeting work as usual. A remote
   /// banner turns it off when its `prebidConfig` lists no sizes.
   final bool headerBidding;
+
+  /// Scroll-aware loading (lazy banners only). While the reader scrolls past
+  /// the slot too fast for it to become viewable, no request starts for it;
+  /// a request whose slot left the prefetch zone before Prebid answered is
+  /// dropped before GAM is asked. Off by default. A remote banner takes it
+  /// from the ad config's `scrollAwareLoading`.
+  final bool scrollAwareLoading;
+
+  /// How long the slot must be able to stay on screen to be worth a request,
+  /// in milliseconds, while [scrollAwareLoading] is on. Default 1000.
+  final int scrollMinDwellMs;
 
   /// Specify if the ad size should be adaptive, by default - false
   final bool isAdaptiveSize;
@@ -324,6 +337,8 @@ class BannerAd extends AdWithView {
         includeFluid,
         keepsAdAcrossPages,
         galleryMode,
+        scrollAwareLoading,
+        scrollMinDwellMs,
         adFormat,
         apiParameters,
         protocols,
