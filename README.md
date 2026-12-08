@@ -1013,6 +1013,31 @@ that runs after its children: rendering, layout, theme changes and rebuilds are 
 events, and a report that lands after a child has been constructed binds that child to the previous
 page permanently.
 
+**Inside an `AudienzzPage`**, a low-level ad cannot find its page by itself: it is a Dart object, not
+a widget. The page reports itself after its first frame, so an ad created in `initState` would still
+be stamped with the previous page and released when its own page is reported. Read the page from
+the scope instead, and create the ad once that page is active:
+
+```dart
+@override
+void didChangeDependencies() {
+  super.didChangeDependencies();
+  final scope = AudienzzPageScope.maybeOf(context);
+  if (_ad == null && scope != null && scope.isActive) {
+    _ad = RemoteBannerAd(
+      configId: 'YOUR_CONFIG_ID',
+      pageKey: scope.page.id, // this page, not the one reported last
+      onAdLoaded: (ad) {},
+      onAdFailedToLoad: (ad, error) {},
+    )..load();
+  }
+}
+```
+
+`AudienzzBanner` and `AudienzzAnchorBanner` do this for you. `RemoteBannerAdExample` in the
+example app shows the full pattern, including a bare route without `AudienzzPage` (there it creates
+the ad one frame later, after `AudienzzNavigatorObserver` has reported the route).
+
 Notes:
 - `pageImpression(name:)` uses the name as the page identity. Two routes that share a name are the
   same page to the coordinator; use `activatePage` with a handle when that matters.
