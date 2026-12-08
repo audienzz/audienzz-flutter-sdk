@@ -16,9 +16,10 @@ enum FSlotTargeting {
         return result
     }
 
-    /// Replaces the app's slot key-values on `owner` (any original ad view). Before its first load.
-    static func apply(_ targeting: [String: [String]], to owner: NSObject?) {
-        guard !targeting.isEmpty, let owner,
+    /// Replaces the app's slot key-values on `owner` (any original ad view). Before its first load;
+    /// `clearing` also sends an empty map, to drop keys set before (an anchor's live update).
+    static func apply(_ targeting: [String: [String]], to owner: NSObject?, clearing: Bool = false) {
+        guard clearing || !targeting.isEmpty, let owner,
               owner.responds(to: NSSelectorFromString("slotTargeting")),
               let slot = owner.value(forKey: "slotTargeting") as? NSObject else { return }
         let replace = NSSelectorFromString("replaceWith:")

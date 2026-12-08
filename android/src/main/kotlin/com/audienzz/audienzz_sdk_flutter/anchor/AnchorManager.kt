@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.audienzz.audienzz_sdk_flutter.ads.implementation.FlutterSlotTargeting
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.LoadAdError
 import io.flutter.plugin.common.MethodChannel
@@ -27,6 +28,7 @@ internal class AnchorManager(private val channel: MethodChannel) {
         val control: String?,
         val collapsible: Boolean?,
         val colors: Map<*, *>?,
+        val slotTargeting: Map<String, List<String>>,
     )
 
     private var activity: Activity? = null
@@ -54,6 +56,7 @@ internal class AnchorManager(private val channel: MethodChannel) {
             control = args["control"] as? String,
             collapsible = args["collapsible"] as? Boolean,
             colors = args["colors"] as? Map<*, *>,
+            slotTargeting = readTargeting(args["slotTargeting"]),
         )
         requests[id] = request
         dock(request)
@@ -67,6 +70,17 @@ internal class AnchorManager(private val channel: MethodChannel) {
 
     fun setCollapsed(id: Int, collapsed: Boolean) {
         anchors[id]?.setCollapsed(collapsed)
+    }
+
+    /**
+     * Replaces the anchor's slot key-values; applies from its next auction, no re-dock. Kept for a
+     * dock on a new activity. Set on the anchor, which hands them to every banner it loads.
+     */
+    fun setSlotTargeting(id: Int, raw: Any?) {
+        val request = requests[id] ?: return
+        val targeting = readTargeting(raw)
+        requests[id] = request.copy(slotTargeting = targeting)
+        FlutterSlotTargeting.apply(anchors[id], targeting, clearing = true)
     }
 
     fun disposeAll() {
@@ -94,6 +108,8 @@ internal class AnchorManager(private val channel: MethodChannel) {
         view.appearance = appearance(request.colors)
         // Must precede attach, which is where the ad joins the page.
         request.pageKey?.let { view.setScreen(it) }
+        // A native SDK without AudienzzAnchoredBannerView.setSlotTargeting ignores them.
+        FlutterSlotTargeting.apply(view, request.slotTargeting)
 
         view.adListener = object : AdListener() {
             override fun onAdLoaded() {
@@ -128,6 +144,10 @@ internal class AnchorManager(private val channel: MethodChannel) {
         view.onClose = null
         view.detach()
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun readTargeting(raw: Any?): Map<String, List<String>> =
+        FlutterSlotTargeting.read((raw as? Map<*, *>)?.filterKeys { it is String } as? Map<String, Any?>)
 
     private fun appearance(colors: Map<*, *>?) = AudienzzAnchoredBannerView.Appearance().apply {
         fun color(key: String): AudienzzAnchoredBannerView.AnchorColor? {

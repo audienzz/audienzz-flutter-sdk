@@ -22,9 +22,12 @@ internal object FlutterSlotTargeting {
             if (values.isEmpty()) null else key to values
         }.toMap()
 
-    /** Replaces the app's slot key-values on `adUnit`. Before its first auction. */
-    fun apply(adUnit: Any?, targeting: Map<String, List<String>>) {
-        if (adUnit == null || targeting.isEmpty()) return
+    /**
+     * Replaces the app's slot key-values on `adUnit` (or an anchor). Before its first auction;
+     * [clearing] also sends an empty map, to drop keys set before (an anchor's live update).
+     */
+    fun apply(adUnit: Any?, targeting: Map<String, List<String>>, clearing: Boolean = false) {
+        if (adUnit == null || (targeting.isEmpty() && !clearing)) return
         val setter = adUnit.javaClass.methods.firstOrNull {
             it.name == "setSlotTargeting" && it.parameterTypes.size == 1 &&
                 it.parameterTypes[0].isAssignableFrom(Map::class.java)

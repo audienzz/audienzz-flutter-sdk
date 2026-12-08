@@ -93,6 +93,7 @@ void main() {
     expect(args.containsKey('control'), isFalse);
     expect(args.containsKey('collapsible'), isFalse);
     expect(args.containsKey('colors'), isFalse);
+    expect(args.containsKey('slotTargeting'), isFalse);
     final sent = jsonDecode(args['adConfig'] as String) as Map;
     expect(sent['id'], '9001');
     expect(sent['anchorConfig'], configJson['anchorConfig']);
@@ -150,6 +151,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(
         anchorCalls().map((c) => c.method), ['attachAnchor', 'detachAnchor']);
+  });
+
+  testWidgets('sends slot key-values and updates them without docking again',
+      (tester) async {
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      slotTargeting: {
+        'position': [' anchor_bottom '],
+        'zone': ['home', ''],
+      },
+    ));
+    expect(lastAttach()['slotTargeting'], {
+      'position': ['anchor_bottom'],
+      'zone': ['home'],
+    });
+
+    // Equal after normalising: nothing sent.
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      slotTargeting: {
+        'position': ['anchor_bottom'],
+        'zone': ['home'],
+      },
+    ));
+    expect(anchorCalls().map((c) => c.method), ['attachAnchor']);
+
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      slotTargeting: {
+        'position': ['anchor_top'],
+      },
+    ));
+    // Removing the prop clears the keys it set.
+    await tester.pumpWidget(const AudienzzAnchorBanner(adConfigId: '9001'));
+    expect(anchorCalls().map((c) => c.method),
+        ['attachAnchor', 'setAnchorSlotTargeting', 'setAnchorSlotTargeting']);
+    final updates = anchorCalls()
+        .where((c) => c.method == 'setAnchorSlotTargeting')
+        .map((c) => (c.arguments as Map)['slotTargeting'])
+        .toList();
+    expect(updates, [
+      {
+        'position': ['anchor_top'],
+      },
+      <String, List<String>>{},
+    ]);
   });
 
   testWidgets('new settings dock a new anchor', (tester) async {

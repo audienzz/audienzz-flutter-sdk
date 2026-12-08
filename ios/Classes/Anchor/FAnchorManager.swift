@@ -54,6 +54,8 @@ final class FAnchorManager {
         view.onClose = { [weak events] in events?.emit("onClose") }
         // Must precede attach, which is where the ad joins the page.
         if let pageKey = args["pageKey"] as? String { view.banner.setScreen(pageKey) }
+        // Before attach, so the first auction already carries them.
+        FSlotTargeting.apply(FSlotTargeting.read(args["slotTargeting"]), to: view.banner)
 
         anchors[id] = (view, events)
         MainActor.assumeIsolated { view.attach(to: host) }
@@ -71,6 +73,12 @@ final class FAnchorManager {
     func setCollapsed(_ id: Int, collapsed: Bool) {
         guard let view = anchors[id]?.view else { return }
         MainActor.assumeIsolated { view.setCollapsed(collapsed, animated: true) }
+    }
+
+    /// Replaces the anchor's slot key-values; applies from its next auction, no re-dock.
+    func setSlotTargeting(_ id: Int, _ raw: Any?) {
+        guard let view = anchors[id]?.view else { return }
+        FSlotTargeting.apply(FSlotTargeting.read(raw), to: view.banner, clearing: true)
     }
 
     func disposeAll() {

@@ -260,6 +260,12 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                 result.success(null)
             }
 
+            "setAnchorSlotTargeting" -> {
+                val id = call.argument<Int>("anchorId")
+                if (id != null) anchorManager?.setSlotTargeting(id, call.argument<Any>("slotTargeting"))
+                result.success(null)
+            }
+
             "setBannerViewportVisible" -> {
                 val ad = adInstanceManager?.adFor(call.argument<Int>("adId")!!)
                 (ad as? BannerAd)?.setViewportVisible(call.argument<Boolean>("visible") == true)
