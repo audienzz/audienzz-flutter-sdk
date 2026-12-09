@@ -23,8 +23,9 @@
   `registerAdConfigs` and the native anchor: iOS SDK > 0.4.8 and Android SDK > 0.3.7 (
   merged as audienzz/audienzz-ios-sdk#73 and audienzz/audienzz-android-sdk#34, not released yet).
 - **Per-slot key-values.** `slotTargeting` (`Map<String, List<String>>`) on `AudienzzBanner`,
-  `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`, `InterstitialAd` and `RewardedAd`, merged
-  over the ad config's new `targeting` object for remote and gallery ads. Sent to the plugins as
+  `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`, `InterstitialAd` and `RewardedAd`, added to
+  the ad config's new `targeting` object for remote and gallery ads (a key set in both sends the
+  values of both; the app does not replace the ad config's). Sent to the plugins as
   `slotTargeting` and applied to the native ad before its first auction (GAM and Prebid). Takes
   effect with native SDKs that support per-slot key-values; older ones ignore it.
 - **`AudienzzAnchorBanner.slotTargeting`.** Per-slot key-values for an anchor, sent with

@@ -859,8 +859,10 @@ AudienzzBanner(
 
 They are sent with every auction to GAM and Prebid next to the global ones (a slot key overrides a
 global key of the same name for that ad), and read when the ad is loaded. Remote ads also take
-key-values from their ad config's `targeting` object (gallery ads included); a key set in the app
-wins. Needs native SDKs with per-slot key-values (not yet released); older ones ignore it. See
+key-values from their ad config's `targeting` object (gallery ads included). The two add up: a key
+set in both is sent with the values of both (`position: wideboard_3` from the ad config plus
+`'position': ['top']` in the app sends both values), so the app cannot replace an ad
+config value. Needs native SDKs with per-slot key-values (not yet released); older ones ignore it. See
 `docs/ad-request-targeting.md`.
 
 Global OpenRTB config
