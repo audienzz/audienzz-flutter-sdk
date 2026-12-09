@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **Behaviour change: `prefetchDistanceDp: null` (or absent) now means no prefetch** for
+  `RemoteBannerAd` and `AudienzzBanner`: the first request starts when the slot enters the
+  viewport. It used to mean a hidden 200 dp/pt. Same rule as the native SDKs' next release. Ad
+  configs that relied on the old default must set `prefetchDistanceDp: 200` in the backend before
+  this version reaches publishers.
 - **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
   enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
   takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.

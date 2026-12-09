@@ -156,7 +156,8 @@ Keep `slotKey` stable and unique within the page; it identifies the placement, n
 `au_slot` (the SDK assigns that). Reserve the expected height **before** the ad loads;
 `AudienzzBanner` mounts the placeholder, loads and disposes for you. Once a creative arrives the
 slot resizes to the delivered ad's height — see [Banner size](#banner-size). The backend owns lazy
-loading (default `true`), prefetch distance (default `200dp` / `200pt`) and refresh settings.
+loading (default `true`), prefetch distance (default none: load on entering the viewport) and
+refresh settings.
 
 ### 5. Show an interstitial
 
@@ -534,7 +535,7 @@ await remoteBanner.load();
 
 #### When the auction starts
 
-Both delivery settings of a `RemoteBannerAd` come from the ad config only — `lazyLoad` and `prefetchDistanceDp` (default `200` dp/pt) — so a placement is tuned in the backend, behaves the same on every platform, and changes without an app release. There are no arguments for them. When the ad config says nothing, both `RemoteBannerAd` and `AudienzzBanner` wait for the viewport (`lazyLoad` defaults to `true`), as on every other platform.
+Both delivery settings of a `RemoteBannerAd` come from the ad config only — `lazyLoad` and `prefetchDistanceDp` (absent or `null`: no prefetch, the slot loads when it enters the viewport) — so a placement is tuned in the backend, behaves the same on every platform, and changes without an app release. There are no arguments for them. When the ad config says nothing, both `RemoteBannerAd` and `AudienzzBanner` wait for the viewport (`lazyLoad` defaults to `true`), as on every other platform.
 
 > **Mount the `AdWidget` before the ad loads.** Lazy loading needs a mounted platform view with
 > non-zero dimensions. Waiting for `onAdLoaded` before mounting it prevents loading from starting.
