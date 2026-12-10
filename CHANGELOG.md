@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **Anchor: inline mode, hidden until the first ad.** `AudienzzAnchorBanner(inline: true)` puts
+  the anchor where the widget is, full width, e.g. above the app's own bottom navigation, instead of
+  docking it to the screen edge: it takes space in the layout (0 until the first ad, then ad plus
+  tab; 1 logical pixel on Android, which needs a size to create the platform view) and reports its
+  height through `onInlineHeightChanged`. Both modes show nothing (no bar, tab or inset) until the
+  first ad. Needs the native SDKs with `attachInline`.
 - **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
   enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
   takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.
@@ -10,6 +16,15 @@
   anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
   Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
   SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
+- **Anchor close duration and show triggers.** `AudienzzAnchorBanner` `closeDuration` (`'session'`,
+  `'page'`, or `'30m'` / `'24h'` / `'7d'`, kept across app restarts), `showAfterSeconds` and
+  `showAfterScrollPoints` (whichever comes first). The native SDKs cannot see Flutter's scrolling,
+  so the widget watches `scrollController`, else the nearest enclosing `Scrollable`, and docks the
+  native anchor once the distance is reached. `null` = backend `anchorConfig`.
+- **Anchor ads: frequency cap for the collapsible overlay.** `AudienzzAnchorBanner`
+  `collapsibleMaxPerSession` (expanded collapsible ads per ad config and app session) and
+  `collapsibleMinIntervalSeconds` (time between two of them); a capped load is a normal anchor.
+  `null` = backend `anchorConfig`, `0` = no cap. Needs the native SDKs with the cap.
 - **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
   above the app's content, like a tab bar. It takes no space in the layout; while its page is the
   current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,

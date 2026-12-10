@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 /// the window and makes room for it (iOS: the safe area grows, so the
 /// [SafeArea] below keeps the list above it; Android: the Flutter view
 /// shrinks). Leaving the page removes the anchor; returning docks it again.
+///
+/// "inline" shows the other mode: the anchor sits in the layout above the
+/// app's own bottom navigation (a stand-in bar here) and takes space there.
 class AnchorExample extends StatefulWidget {
   const AnchorExample({required this.configId, super.key});
 
@@ -21,6 +24,7 @@ class _AnchorExampleState extends State<AnchorExample> {
   AnchorControlStyle _control = AnchorControlStyle.collapse;
   AnchorPosition _position = AnchorPosition.bottom;
   bool _brandColors = false;
+  bool _inline = false;
   bool _collapsed = false;
   final _log = <String>[];
 
@@ -33,37 +37,64 @@ class _AnchorExampleState extends State<AnchorExample> {
         if (_log.length > 6) _log.removeLast();
       });
 
+  Widget _anchor() => AudienzzAnchorBanner(
+        adConfigId: widget.configId,
+        controller: _controller,
+        inline: _inline,
+        position: _position,
+        controlStyle: _control,
+        colors: _brandColors
+            ? const AnchorColors(
+                background: AnchorColor(light: '#FFF4E5', dark: '#3A2A10'),
+                tab: AnchorColor(light: '#E30613', dark: '#E30613'),
+                icon: AnchorColor(light: '#FFFFFF', dark: '#FFFFFF'),
+              )
+            : null,
+        onAdLoaded: (size) => _add('loaded ${_format(size)}'),
+        onAdFailedToLoad: (e) => _add('failed ${e.code} ${e.message}'),
+        onAdSizeChanged: (size) => _add('size ${_format(size)}'),
+        onCollapseChanged: (collapsed) {
+          _collapsed = collapsed;
+          _add('collapsed $collapsed');
+        },
+        onClose: () => _add('closed for this session'),
+        onInlineHeightChanged: (h) => _add('inline height ${h.round()}'),
+      );
+
   @override
   Widget build(BuildContext context) => AudienzzPage(
         name: 'anchor',
         child: Scaffold(
           appBar: AppBar(title: const Text('Anchor ad')),
+          // Inline: the anchor sits above the app's own bottom navigation.
+          bottomNavigationBar: _inline
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _anchor(),
+                    ColoredBox(
+                      color: Colors.blueGrey.shade800,
+                      child: SafeArea(
+                        top: false,
+                        child: SizedBox(
+                          height: 56,
+                          child: Center(
+                            child: Text(
+                              'App tab bar',
+                              style:
+                                  TextStyle(color: Colors.blueGrey.shade50),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : null,
           body: SafeArea(
             child: Column(
               children: [
-                AudienzzAnchorBanner(
-                  adConfigId: widget.configId,
-                  controller: _controller,
-                  position: _position,
-                  controlStyle: _control,
-                  colors: _brandColors
-                      ? const AnchorColors(
-                          background:
-                              AnchorColor(light: '#FFF4E5', dark: '#3A2A10'),
-                          tab: AnchorColor(light: '#E30613', dark: '#E30613'),
-                          icon: AnchorColor(light: '#FFFFFF', dark: '#FFFFFF'),
-                        )
-                      : null,
-                  onAdLoaded: (size) => _add('loaded ${_format(size)}'),
-                  onAdFailedToLoad: (e) =>
-                      _add('failed ${e.code} ${e.message}'),
-                  onAdSizeChanged: (size) => _add('size ${_format(size)}'),
-                  onCollapseChanged: (collapsed) {
-                    _collapsed = collapsed;
-                    _add('collapsed $collapsed');
-                  },
-                  onClose: () => _add('closed for this session'),
-                ),
+                if (!_inline) _anchor(),
                 Wrap(
                   spacing: 8,
                   children: [
@@ -92,6 +123,10 @@ class _AnchorExampleState extends State<AnchorExample> {
                     OutlinedButton(
                       onPressed: () => _controller.setCollapsed(!_collapsed),
                       child: const Text('toggle collapse'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => setState(() => _inline = !_inline),
+                      child: Text(_inline ? 'mode: inline' : 'mode: docked'),
                     ),
                   ],
                 ),

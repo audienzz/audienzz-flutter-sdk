@@ -4,6 +4,7 @@ import 'package:audienzz_sdk_flutter/audienzz_sdk_flutter.dart';
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
 import 'package:audienzz_sdk_flutter/src/constants/constants.dart';
 import 'package:audienzz_sdk_flutter/src/message_codec/ad_message_codec.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +109,8 @@ void main() {
       position: AnchorPosition.top,
       controlStyle: AnchorControlStyle.close,
       collapsible: false,
+      collapsibleMaxPerSession: 2,
+      collapsibleMinIntervalSeconds: 300,
       pageKey: 'article-1',
       colors: AnchorColors(
         background: AnchorColor(light: '#FFFFFF', dark: '#000000'),
@@ -117,11 +120,91 @@ void main() {
     expect(lastAttach(), containsPair('position', 'top'));
     expect(lastAttach(), containsPair('control', 'close'));
     expect(lastAttach(), containsPair('collapsible', false));
+    expect(lastAttach(), containsPair('collapsibleMaxPerSession', 2));
+    expect(lastAttach(), containsPair('collapsibleMinIntervalSeconds', 300));
     expect(lastAttach(), containsPair('pageKey', 'article-1'));
     expect(lastAttach()['colors'], {
       'background': {'light': '#FFFFFF', 'dark': '#000000'},
       'icon': {'light': '#E30613'},
     });
+  });
+
+  testWidgets('forwards closeDuration and showAfterSeconds, only when set',
+      (tester) async {
+    await tester.pumpWidget(const AudienzzAnchorBanner(adConfigId: '9001'));
+    expect(lastAttach().containsKey('closeDuration'), isFalse);
+    expect(lastAttach().containsKey('showAfterSeconds'), isFalse);
+    expect(lastAttach().containsKey('showAfterScrollPoints'), isFalse);
+
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      closeDuration: '24h',
+      showAfterSeconds: 3,
+    ));
+    expect(lastAttach(), containsPair('closeDuration', '24h'));
+    expect(lastAttach(), containsPair('showAfterSeconds', 3.0));
+    expect(lastAttach().containsKey('showAfterScrollPoints'), isFalse);
+  });
+
+  testWidgets('scroll trigger: docks only after the reader scrolled that far',
+      (tester) async {
+    final controller = ScrollController();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: ListView(
+        controller: controller,
+        children: [
+          const AudienzzAnchorBanner(
+            adConfigId: '9001',
+            showAfterScrollPoints: 300,
+          ),
+          for (var i = 0; i < 50; i++) const SizedBox(height: 100),
+        ],
+      ),
+    ));
+    expect(anchorCalls(), isEmpty);
+    controller.jumpTo(200);
+    await tester.pump();
+    expect(anchorCalls(), isEmpty);
+    controller.jumpTo(320);
+    await tester.pump();
+    // Dart waited, so native shows at once.
+    expect(lastAttach(), containsPair('showAfterScrollPoints', 0.0));
+    expect(lastAttach(), containsPair('showAfterSeconds', 0.0));
+  });
+
+  testWidgets('scroll trigger from the backend, watched via scrollController',
+      (tester) async {
+    AudienzzRemoteConfig.instance.setAdUnitConfigsForTesting([
+      RemoteAdConfiguration.fromJson({
+        ...configJson,
+        'anchorConfig': {'showAfterScrollPoints': 100, 'showAfterSeconds': 5},
+      }),
+    ]);
+    final controller = ScrollController();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(children: [
+        ListView(
+          controller: controller,
+          children: [for (var i = 0; i < 50; i++) const SizedBox(height: 100)],
+        ),
+        AudienzzAnchorBanner(adConfigId: '9001', scrollController: controller),
+      ]),
+    ));
+    expect(anchorCalls(), isEmpty);
+    // The delay comes first.
+    await tester.pump(const Duration(seconds: 5));
+    expect(anchorCalls().map((c) => c.method), ['attachAnchor']);
+  });
+
+  testWidgets('scroll trigger without a Scrollable docks at once',
+      (tester) async {
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      showAfterScrollPoints: 300,
+    ));
+    expect(lastAttach(), containsPair('showAfterScrollPoints', 0.0));
   });
 
   testWidgets('undocks while another page is current, docks again on return',
@@ -275,5 +358,98 @@ void main() {
     await controller.setCollapsed(true);
     expect(calls.last.method, 'setAnchorCollapsed');
     expect(calls.last.arguments, {'anchorId': id, 'collapsed': true});
+  });
+
+  group('inline', () {
+    Future<void> event(Object? id, String name, Map<String, Object?> extra) =>
+        nativeSays(
+            'onAnchorEvent', {'anchorId': id, 'eventName': name, ...extra});
+
+    Widget column(Widget anchor) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              const Expanded(child: SizedBox()),
+              anchor,
+              const SizedBox(height: 56), // the app's own bottom navigation
+            ],
+          ),
+        );
+
+    testWidgets('asks native for an inline anchor and hosts it in a view',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final heights = <double>[];
+      await tester.pumpWidget(column(AudienzzAnchorBanner(
+        adConfigId: '9001',
+        inline: true,
+        onInlineHeightChanged: heights.add,
+      )));
+      final args = lastAttach();
+      expect(args['inline'], isTrue);
+      final view = tester.widget<UiKitView>(find.byType(UiKitView));
+      expect(view.viewType, Constants.anchorInlineViewName);
+      expect(view.creationParams, args['anchorId']);
+      // 0 high until the first ad.
+      expect(tester.getSize(find.byType(AudienzzAnchorBanner)).height, 0);
+
+      await event(args['anchorId'], 'onInlineHeightChanged', {'height': 84.0});
+      await tester.pump();
+      expect(tester.getSize(find.byType(AudienzzAnchorBanner)).height, 84);
+      expect(heights, [84.0]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('Android starts 1 px high so the platform view is created',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001', inline: true),
+      ));
+      expect(find.byType(PlatformViewLink), findsOneWidget);
+      expect(tester.getSize(find.byType(AudienzzAnchorBanner)).height, 1);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('docked by default: no platform view, no space',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001'),
+      ));
+      expect(lastAttach().containsKey('inline'), isFalse);
+      expect(find.byType(UiKitView), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('another page removes the view, its return brings it back',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001', inline: true),
+      ));
+      await reportPage('article');
+      await tester.pump();
+      expect(find.byType(UiKitView), findsNothing);
+      await reportPage('home');
+      await tester.pump();
+      expect(find.byType(UiKitView), findsOneWidget);
+      expect(anchorCalls().map((c) => c.method),
+          ['attachAnchor', 'detachAnchor', 'attachAnchor']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('switching inline on docks again', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001'),
+      ));
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001', inline: true),
+      ));
+      expect(lastAttach()['inline'], isTrue);
+      expect(find.byType(UiKitView), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 }
