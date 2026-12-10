@@ -10,6 +10,11 @@
   anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
   Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
   SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
+- **Anchor close duration and show triggers.** `AudienzzAnchorBanner` `closeDuration` (`'session'`,
+  `'page'`, or `'30m'` / `'24h'` / `'7d'`, kept across app restarts), `showAfterSeconds` and
+  `showAfterScrollPoints` (whichever comes first). The native SDKs cannot see Flutter's scrolling,
+  so the widget watches `scrollController`, else the nearest enclosing `Scrollable`, and docks the
+  native anchor once the distance is reached. `null` = backend `anchorConfig`.
 - **Anchor ads: frequency cap for the collapsible overlay.** `AudienzzAnchorBanner`
   `collapsibleMaxPerSession` (expanded collapsible ads per ad config and app session) and
   `collapsibleMinIntervalSeconds` (time between two of them); a capped load is a normal anchor.

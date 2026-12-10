@@ -128,6 +128,84 @@ void main() {
     });
   });
 
+  testWidgets('forwards closeDuration and showAfterSeconds, only when set',
+      (tester) async {
+    await tester.pumpWidget(const AudienzzAnchorBanner(adConfigId: '9001'));
+    expect(lastAttach().containsKey('closeDuration'), isFalse);
+    expect(lastAttach().containsKey('showAfterSeconds'), isFalse);
+    expect(lastAttach().containsKey('showAfterScrollPoints'), isFalse);
+
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      closeDuration: '24h',
+      showAfterSeconds: 3,
+    ));
+    expect(lastAttach(), containsPair('closeDuration', '24h'));
+    expect(lastAttach(), containsPair('showAfterSeconds', 3.0));
+    expect(lastAttach().containsKey('showAfterScrollPoints'), isFalse);
+  });
+
+  testWidgets('scroll trigger: docks only after the reader scrolled that far',
+      (tester) async {
+    final controller = ScrollController();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: ListView(
+        controller: controller,
+        children: [
+          const AudienzzAnchorBanner(
+            adConfigId: '9001',
+            showAfterScrollPoints: 300,
+          ),
+          for (var i = 0; i < 50; i++) const SizedBox(height: 100),
+        ],
+      ),
+    ));
+    expect(anchorCalls(), isEmpty);
+    controller.jumpTo(200);
+    await tester.pump();
+    expect(anchorCalls(), isEmpty);
+    controller.jumpTo(320);
+    await tester.pump();
+    // Dart waited, so native shows at once.
+    expect(lastAttach(), containsPair('showAfterScrollPoints', 0.0));
+    expect(lastAttach(), containsPair('showAfterSeconds', 0.0));
+  });
+
+  testWidgets('scroll trigger from the backend, watched via scrollController',
+      (tester) async {
+    AudienzzRemoteConfig.instance.setAdUnitConfigsForTesting([
+      RemoteAdConfiguration.fromJson({
+        ...configJson,
+        'anchorConfig': {'showAfterScrollPoints': 100, 'showAfterSeconds': 5},
+      }),
+    ]);
+    final controller = ScrollController();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(children: [
+        ListView(
+          controller: controller,
+          children: [for (var i = 0; i < 50; i++) const SizedBox(height: 100)],
+        ),
+        AudienzzAnchorBanner(adConfigId: '9001', scrollController: controller),
+      ]),
+    ));
+    expect(anchorCalls(), isEmpty);
+    // The delay comes first.
+    await tester.pump(const Duration(seconds: 5));
+    expect(anchorCalls().map((c) => c.method), ['attachAnchor']);
+  });
+
+  testWidgets('scroll trigger without a Scrollable docks at once',
+      (tester) async {
+    await tester.pumpWidget(const AudienzzAnchorBanner(
+      adConfigId: '9001',
+      showAfterScrollPoints: 300,
+    ));
+    expect(lastAttach(), containsPair('showAfterScrollPoints', 0.0));
+  });
+
   testWidgets('undocks while another page is current, docks again on return',
       (tester) async {
     await tester.pumpWidget(const AudienzzAnchorBanner(adConfigId: '9001'));

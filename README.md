@@ -680,6 +680,13 @@ from code with an `AudienzzAnchorController` (`controller.setCollapsed(true)`); 
 `onClose` and `onAdSizeChanged` sit next to the usual `onAdLoaded` / `onAdFailedToLoad` /
 `onAdClicked` / `onAdImpression` callbacks.
 
+- **Close duration and show triggers**: `closeDuration` (`'session'`, `'page'` or `'30m'`/`'24h'`/`'7d'`,
+  how long a × close lasts), `showAfterSeconds` and `showAfterScrollPoints` (dock only after a delay or
+  after the reader scrolled that far, whichever comes first); `null` = backend `anchorConfig`. The native
+  SDK cannot see Flutter's scrolling, so the widget watches `scrollController` (else the nearest
+  enclosing `Scrollable`) and docks the native anchor once the distance is reached; with neither it
+  docks at once.
+
 ## Gallery ads (ePaper, `PageView`)
 
 A `PageView` builds only the page on screen, so an `AudienzzBanner` in a tile further along does

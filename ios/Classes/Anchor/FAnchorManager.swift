@@ -48,6 +48,23 @@ final class FAnchorManager {
         if let interval = args["collapsibleMinIntervalSeconds"] as? Int {
             view.collapsibleMinIntervalSeconds = Swift.max(0, interval)
         }
+        if let raw = (args["closeDuration"] as? String)?.uppercased() {
+            if raw == "SESSION" {
+                view.closeDuration = .session
+            } else if raw == "PAGE" {
+                view.closeDuration = .page
+            } else if let seconds = AUAnchoredBannerView.parseDuration(raw) {
+                view.closeDuration = .timed
+                view.closeDurationSeconds = seconds
+            }
+        }
+        // Flutter sends 0 when Dart drives the scroll trigger (native cannot see Flutter's scrolling).
+        if let points = (args["showAfterScrollPoints"] as? NSNumber)?.doubleValue {
+            view.showAfterScrollPoints = CGFloat(Swift.max(0, points))
+        }
+        if let seconds = (args["showAfterSeconds"] as? NSNumber)?.doubleValue {
+            view.showAfterSeconds = Swift.max(0, seconds)
+        }
         view.appearance = Self.appearance(args["colors"] as? [String: Any])
 
         let events = Events(id: id, channel: channel)

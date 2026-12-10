@@ -29,6 +29,9 @@ internal class AnchorManager(private val channel: MethodChannel) {
         val collapsible: Boolean?,
         val collapsibleMaxPerSession: Int?,
         val collapsibleMinIntervalSeconds: Int?,
+        val closeDuration: String?,
+        val showAfterScrollPoints: Double?,
+        val showAfterSeconds: Double?,
         val colors: Map<*, *>?,
         val slotTargeting: Map<String, List<String>>,
     )
@@ -59,6 +62,9 @@ internal class AnchorManager(private val channel: MethodChannel) {
             collapsible = args["collapsible"] as? Boolean,
             collapsibleMaxPerSession = (args["collapsibleMaxPerSession"] as? Number)?.toInt(),
             collapsibleMinIntervalSeconds = (args["collapsibleMinIntervalSeconds"] as? Number)?.toInt(),
+            closeDuration = args["closeDuration"] as? String,
+            showAfterScrollPoints = (args["showAfterScrollPoints"] as? Number)?.toDouble(),
+            showAfterSeconds = (args["showAfterSeconds"] as? Number)?.toDouble(),
             colors = args["colors"] as? Map<*, *>,
             slotTargeting = readTargeting(args["slotTargeting"]),
         )
@@ -113,6 +119,19 @@ internal class AnchorManager(private val channel: MethodChannel) {
         request.collapsibleMinIntervalSeconds?.let {
             view.collapsibleMinIntervalSeconds = maxOf(0, it)
         }
+        request.closeDuration?.uppercase()?.let { raw ->
+            when (raw) {
+                "SESSION" -> view.closeDuration = AudienzzAnchoredBannerView.CloseDuration.SESSION
+                "PAGE" -> view.closeDuration = AudienzzAnchoredBannerView.CloseDuration.PAGE
+                else -> parseDurationSeconds(raw)?.let {
+                    view.closeDuration = AudienzzAnchoredBannerView.CloseDuration.TIMED
+                    view.closeDurationSeconds = it
+                }
+            }
+        }
+        // Flutter sends 0 when Dart drives the scroll trigger (native cannot see Flutter's scrolling).
+        request.showAfterScrollPoints?.let { view.showAfterScrollDp = maxOf(0.0, it).toFloat() }
+        request.showAfterSeconds?.let { view.showAfterSeconds = maxOf(0.0, it) }
         view.appearance = appearance(request.colors)
         // Must precede attach, which is where the ad joins the page.
         request.pageKey?.let { view.setScreen(it) }
@@ -179,5 +198,12 @@ internal class AnchorManager(private val channel: MethodChannel) {
     companion object {
         private const val TAG = "AudienzzAnchor"
         private const val ON_ANCHOR_EVENT = "onAnchorEvent"
+    }
+
+    /** `30m`, `24h`, `7d` -> seconds; null for anything else. */
+    private fun parseDurationSeconds(raw: String): Long? {
+        val n = raw.dropLast(1).trim().toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+        val unit = when (raw.last()) { 'M' -> 60.0; 'H' -> 3600.0; 'D' -> 86400.0; else -> return null }
+        return (n * unit).toLong()
     }
 }
