@@ -42,6 +42,12 @@ final class FAnchorManager {
         default: break
         }
         if let collapsible = args["collapsible"] as? Bool { view.collapsible = collapsible }
+        if let max = args["collapsibleMaxPerSession"] as? Int {
+            view.collapsibleMaxPerSession = Swift.max(0, max)
+        }
+        if let interval = args["collapsibleMinIntervalSeconds"] as? Int {
+            view.collapsibleMinIntervalSeconds = Swift.max(0, interval)
+        }
         view.appearance = Self.appearance(args["colors"] as? [String: Any])
 
         let events = Events(id: id, channel: channel)

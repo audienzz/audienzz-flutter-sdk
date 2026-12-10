@@ -10,6 +10,10 @@
   anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
   Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
   SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
+- **Anchor ads: frequency cap for the collapsible overlay.** `AudienzzAnchorBanner`
+  `collapsibleMaxPerSession` (expanded collapsible ads per ad config and app session) and
+  `collapsibleMinIntervalSeconds` (time between two of them); a capped load is a normal anchor.
+  `null` = backend `anchorConfig`, `0` = no cap. Needs the native SDKs with the cap.
 - **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
   above the app's content, like a tab bar. It takes no space in the layout; while its page is the
   current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,

@@ -27,6 +27,8 @@ internal class AnchorManager(private val channel: MethodChannel) {
         val position: String?,
         val control: String?,
         val collapsible: Boolean?,
+        val collapsibleMaxPerSession: Int?,
+        val collapsibleMinIntervalSeconds: Int?,
         val colors: Map<*, *>?,
         val slotTargeting: Map<String, List<String>>,
     )
@@ -55,6 +57,8 @@ internal class AnchorManager(private val channel: MethodChannel) {
             position = args["position"] as? String,
             control = args["control"] as? String,
             collapsible = args["collapsible"] as? Boolean,
+            collapsibleMaxPerSession = (args["collapsibleMaxPerSession"] as? Number)?.toInt(),
+            collapsibleMinIntervalSeconds = (args["collapsibleMinIntervalSeconds"] as? Number)?.toInt(),
             colors = args["colors"] as? Map<*, *>,
             slotTargeting = readTargeting(args["slotTargeting"]),
         )
@@ -105,6 +109,10 @@ internal class AnchorManager(private val channel: MethodChannel) {
             "close" -> view.controlStyle = AudienzzAnchoredBannerView.ControlStyle.CLOSE
         }
         request.collapsible?.let { view.collapsible = it }
+        request.collapsibleMaxPerSession?.let { view.collapsibleMaxPerSession = maxOf(0, it) }
+        request.collapsibleMinIntervalSeconds?.let {
+            view.collapsibleMinIntervalSeconds = maxOf(0, it)
+        }
         view.appearance = appearance(request.colors)
         // Must precede attach, which is where the ad joins the page.
         request.pageKey?.let { view.setScreen(it) }

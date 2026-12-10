@@ -98,6 +98,8 @@ class AudienzzAnchorBanner extends StatefulWidget {
     this.position,
     this.controlStyle,
     this.collapsible,
+    this.collapsibleMaxPerSession,
+    this.collapsibleMinIntervalSeconds,
     this.colors,
     this.pageKey,
     this.slotTargeting,
@@ -122,6 +124,19 @@ class AudienzzAnchorBanner extends StatefulWidget {
   /// draws its own collapse button, so the [AnchorControlStyle.collapse] tab
   /// is not shown.
   final bool? collapsible;
+
+  /// Frequency cap for [collapsible]: at most this many expanded collapsible
+  /// ads per ad config and app session; after that the anchor loads as a
+  /// normal anchor (with the [AnchorControlStyle.collapse] tab, if set). Only a
+  /// collapsible ad that actually filled counts. `0` = no cap; `null` = backend
+  /// `anchorConfig.collapsibleMaxPerSession`, else no cap. Counted in memory
+  /// only, so the count starts over with the next app launch.
+  final int? collapsibleMaxPerSession;
+
+  /// Minimum seconds between two expanded collapsible ads of this ad config;
+  /// until then the anchor loads as a normal anchor. `0` = no minimum; `null` =
+  /// backend `anchorConfig.collapsibleMinIntervalSeconds`, else none.
+  final int? collapsibleMinIntervalSeconds;
   final AnchorColors? colors;
 
   /// The page the anchor belongs to, when it is not inside an `AudienzzPage`.
@@ -193,6 +208,9 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         oldWidget.position != widget.position ||
         oldWidget.controlStyle != widget.controlStyle ||
         oldWidget.collapsible != widget.collapsible ||
+        oldWidget.collapsibleMaxPerSession != widget.collapsibleMaxPerSession ||
+        oldWidget.collapsibleMinIntervalSeconds !=
+            widget.collapsibleMinIntervalSeconds ||
         !_sameColors(oldWidget.colors, widget.colors);
     if (changed && _attached) {
       // Native docks a new anchor with the new settings.
@@ -284,6 +302,10 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         if (widget.position != null) 'position': widget.position!.name,
         if (widget.controlStyle != null) 'control': widget.controlStyle!.name,
         if (widget.collapsible != null) 'collapsible': widget.collapsible,
+        if (widget.collapsibleMaxPerSession != null)
+          'collapsibleMaxPerSession': widget.collapsibleMaxPerSession,
+        if (widget.collapsibleMinIntervalSeconds != null)
+          'collapsibleMinIntervalSeconds': widget.collapsibleMinIntervalSeconds,
         if (colors != null && colors.isNotEmpty) 'colors': colors,
         if (slotTargeting.isNotEmpty) 'slotTargeting': slotTargeting,
       }),

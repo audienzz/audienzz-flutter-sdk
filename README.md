@@ -670,6 +670,8 @@ back empty.
 | `position` | backend, else `AnchorPosition.bottom` | screen edge |
 | `controlStyle` | backend, else `AnchorControlStyle.collapse` | `none`, `collapse` (tab that collapses / expands the ad), `close` (× that removes it for the app session) |
 | `collapsible` | backend, else `false` | asks Google for a collapsible banner (Google demand only; Google draws its own button, so the collapse tab is hidden) |
+| `collapsibleMaxPerSession` | backend, else `0` (no cap) | at most this many expanded collapsible ads per ad config and app session; after that the anchor loads as a normal anchor. Only a collapsible ad that filled counts; counted in memory only, so it starts over with each app launch |
+| `collapsibleMinIntervalSeconds` | backend, else `0` (none) | minimum seconds between two expanded collapsible ads; until then the anchor loads as a normal anchor |
 | `colors` | backend, else system colors | `AnchorColors(background:, hairline:, tab:, icon:)`, each `AnchorColor(light: '#RRGGBB', dark: '#RRGGBB')` |
 | `slotTargeting` | the ad config's `targeting` | key-values for this anchor, as in [Per-slot key-values](#per-slot-key-values); a change applies from the next auction without docking again |
 

@@ -108,6 +108,8 @@ void main() {
       position: AnchorPosition.top,
       controlStyle: AnchorControlStyle.close,
       collapsible: false,
+      collapsibleMaxPerSession: 2,
+      collapsibleMinIntervalSeconds: 300,
       pageKey: 'article-1',
       colors: AnchorColors(
         background: AnchorColor(light: '#FFFFFF', dark: '#000000'),
@@ -117,6 +119,8 @@ void main() {
     expect(lastAttach(), containsPair('position', 'top'));
     expect(lastAttach(), containsPair('control', 'close'));
     expect(lastAttach(), containsPair('collapsible', false));
+    expect(lastAttach(), containsPair('collapsibleMaxPerSession', 2));
+    expect(lastAttach(), containsPair('collapsibleMinIntervalSeconds', 300));
     expect(lastAttach(), containsPair('pageKey', 'article-1'));
     expect(lastAttach()['colors'], {
       'background': {'light': '#FFFFFF', 'dark': '#000000'},
