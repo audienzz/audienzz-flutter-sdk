@@ -4,17 +4,20 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.ViewGroup
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.FlutterSlotTargeting
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.LoadAdError
 import io.flutter.plugin.common.MethodChannel
 import org.audienzz.mobile.AudienzzAnchoredBannerView
 import org.audienzz.mobile.AudienzzPrebidMobile
+import java.lang.ref.WeakReference
 
 /**
  * The anchors Dart's `AudienzzAnchorBanner` widgets asked for. Each one is a native
  * [AudienzzAnchoredBannerView] docked to the activity's content view, so the FlutterView shrinks
- * by its height. Dart fetches the ad configs itself, so the one an anchor needs is handed to the
+ * by its height, or, inline, in the widget's platform view ([AnchorInlineViewFactory]), which Dart
+ * sizes from `onInlineHeightChanged`. Dart fetches the ad configs itself, so the one an anchor needs is handed to the
  * native SDK first ([AudienzzPrebidMobile.registerAdConfigs]).
  */
 internal class AnchorManager(private val channel: MethodChannel) {
@@ -34,12 +37,15 @@ internal class AnchorManager(private val channel: MethodChannel) {
         val showAfterSeconds: Double?,
         val colors: Map<*, *>?,
         val slotTargeting: Map<String, List<String>>,
+        val inline: Boolean,
     )
 
     private var activity: Activity? = null
     private val requests = linkedMapOf<Int, Request>()
     private val anchors = mutableMapOf<Int, AudienzzAnchoredBannerView>()
     private val main = Handler(Looper.getMainLooper())
+    /** Inline platform views by anchor id (Dart attaches before Flutter creates the view). */
+    private val containers = mutableMapOf<Int, WeakReference<ViewGroup>>()
 
     fun setActivity(activity: Activity?) {
         if (activity === this.activity) return
@@ -67,6 +73,7 @@ internal class AnchorManager(private val channel: MethodChannel) {
             showAfterSeconds = (args["showAfterSeconds"] as? Number)?.toDouble(),
             colors = args["colors"] as? Map<*, *>,
             slotTargeting = readTargeting(args["slotTargeting"]),
+            inline = args["inline"] == true,
         )
         requests[id] = request
         dock(request)
@@ -76,6 +83,20 @@ internal class AnchorManager(private val channel: MethodChannel) {
     fun detach(id: Int) {
         requests.remove(id)
         undock(id)
+    }
+
+    /** Called by the inline platform view of anchor [id] when Flutter creates it. */
+    fun registerInlineContainer(id: Int, container: ViewGroup) {
+        containers[id] = WeakReference(container)
+        val request = requests[id] ?: return
+        if (request.inline && anchors[id] == null) dock(request)
+    }
+
+    /** The platform view went away: the anchor leaves it; a new view of the same id docks again. */
+    fun unregisterInlineContainer(id: Int, container: ViewGroup) {
+        if (containers[id]?.get() !== container) return
+        containers.remove(id)
+        if (anchors[id]?.parent === container) undock(id)
     }
 
     fun setCollapsed(id: Int, collapsed: Boolean) {
@@ -103,6 +124,11 @@ internal class AnchorManager(private val channel: MethodChannel) {
             return
         }
         val id = request.id
+        val container = if (request.inline) {
+            containers[id]?.get() ?: return // docks when its platform view registers
+        } else {
+            null
+        }
         val view = AudienzzAnchoredBannerView(activity, request.adConfigId)
         // Only what the app set: an unset value is left to the backend anchorConfig.
         when (request.position) {
@@ -160,7 +186,15 @@ internal class AnchorManager(private val channel: MethodChannel) {
         view.onClose = { emit(id, "onClose") }
 
         anchors[id] = view
-        view.attach(activity)
+        if (container != null) {
+            val density = activity.resources.displayMetrics.density
+            view.onInsetChanged = { px ->
+                emit(id, "onInlineHeightChanged", mapOf("height" to px / density.toDouble()))
+            }
+            view.attachInline(container)
+        } else {
+            view.attach(activity)
+        }
     }
 
     private fun undock(id: Int) {
@@ -169,6 +203,7 @@ internal class AnchorManager(private val channel: MethodChannel) {
         view.onAdSizeChanged = null
         view.onCollapseChanged = null
         view.onClose = null
+        view.onInsetChanged = null
         view.detach()
     }
 

@@ -662,8 +662,8 @@ room for it:
 
 It follows its page (the surrounding `AudienzzPage`, else `pageKey`, else the page reported last):
 reporting another page removes it, coming back docks it again with a fresh ad, and removing the
-widget removes it. Nothing shows until the ad has loaded, and nothing when the first request comes
-back empty.
+widget removes it. Nothing shows until the ad has loaded (no bar, tab or inset), and nothing when
+the first request comes back empty.
 
 | Property | Default | |
 |---|---|---|
@@ -679,6 +679,24 @@ Settings the app leaves `null` come from the ad config's backend `anchorConfig`.
 from code with an `AudienzzAnchorController` (`controller.setCollapsed(true)`); `onCollapseChanged`,
 `onClose` and `onAdSizeChanged` sit next to the usual `onAdLoaded` / `onAdFailedToLoad` /
 `onAdClicked` / `onAdImpression` callbacks.
+
+- **Inline**: `inline: true` puts the anchor where the widget is instead of docking it to the
+  screen edge, full width, e.g. above your own bottom navigation bar. It then takes space in your
+  layout: 0 until the first ad (1 logical pixel on Android, where a platform view needs a size),
+  then the ad plus the tab (`onInlineHeightChanged` reports it). The safe area is not touched.
+
+  ```dart
+  Scaffold(
+    bottomNavigationBar: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const AudienzzAnchorBanner(adConfigId: '123', inline: true),
+        MyTabBar(),
+      ],
+    ),
+    body: ArticleBody(),
+  )
+  ```
 
 - **Close duration and show triggers**: `closeDuration` (`'session'`, `'page'` or `'30m'`/`'24h'`/`'7d'`,
   how long a × close lasts), `showAfterSeconds` and `showAfterScrollPoints` (dock only after a delay or

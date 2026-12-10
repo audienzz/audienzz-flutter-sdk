@@ -5,7 +5,8 @@ import UIKit
 
 /// The anchors Dart's `AudienzzAnchorBanner` widgets asked for. Each one is a native
 /// `AUAnchoredBannerView` docked to the top view controller, whose safe area grows by its height
-/// (Flutter's `MediaQuery.padding`). Dart fetches the ad configs itself, so the one an anchor needs
+/// (Flutter's `MediaQuery.padding`), or, inline, in the widget's platform view
+/// (`FAnchorInlineViewFactory`), which Dart sizes from `onInlineHeightChanged`. Dart fetches the ad configs itself, so the one an anchor needs
 /// is handed to the native SDK first (`AudienzzRemoteConfig.registerAdConfigs`).
 ///
 /// Flutter calls the plugin on the main thread, hence `MainActor.assumeIsolated` around the
@@ -13,6 +14,9 @@ import UIKit
 final class FAnchorManager {
     private let channel: FlutterMethodChannel
     private var anchors: [Int: (view: AUAnchoredBannerView, events: Events)] = [:]
+    /// Inline anchors waiting for their platform view (Dart attaches before the view exists).
+    private var pendingInline: [Int: UIViewController] = [:]
+    private let containers = NSMapTable<NSNumber, UIView>.strongToWeakObjects()
 
     init(channel: FlutterMethodChannel) {
         self.channel = channel
@@ -75,21 +79,42 @@ final class FAnchorManager {
         }
         view.onCollapseChanged = { [weak events] in events?.emit("onCollapseChanged", ["collapsed": $0]) }
         view.onClose = { [weak events] in events?.emit("onClose") }
+        view.onInlineHeightChanged = { [weak events] in events?.emit("onInlineHeightChanged", ["height": $0]) }
         // Must precede attach, which is where the ad joins the page.
         if let pageKey = args["pageKey"] as? String { view.banner.setScreen(pageKey) }
         // Before attach, so the first auction already carries them.
         FSlotTargeting.apply(FSlotTargeting.read(args["slotTargeting"]), to: view.banner)
 
         anchors[id] = (view, events)
-        MainActor.assumeIsolated { view.attach(to: host) }
+        if args["inline"] as? Bool == true {
+            pendingInline[id] = host
+            attachInlineIfReady(id)
+        } else {
+            MainActor.assumeIsolated { view.attach(to: host) }
+        }
         return true
     }
 
+    /// Called by the inline platform view of anchor `id` when Flutter creates it.
+    func registerInlineContainer(_ container: UIView, for id: Int) {
+        containers.setObject(container, forKey: NSNumber(value: id))
+        attachInlineIfReady(id)
+    }
+
+    private func attachInlineIfReady(_ id: Int) {
+        guard let host = pendingInline[id], let view = anchors[id]?.view,
+              let container = containers.object(forKey: NSNumber(value: id)) else { return }
+        pendingInline[id] = nil
+        MainActor.assumeIsolated { view.attachInline(to: container, rootViewController: host) }
+    }
+
     func detach(_ id: Int) {
+        pendingInline[id] = nil
         guard let anchor = anchors.removeValue(forKey: id) else { return }
         anchor.view.delegate = nil
         anchor.view.onCollapseChanged = nil
         anchor.view.onClose = nil
+        anchor.view.onInlineHeightChanged = nil
         MainActor.assumeIsolated { anchor.view.detach() }
     }
 

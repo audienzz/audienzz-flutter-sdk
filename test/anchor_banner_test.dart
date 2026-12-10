@@ -4,6 +4,7 @@ import 'package:audienzz_sdk_flutter/audienzz_sdk_flutter.dart';
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
 import 'package:audienzz_sdk_flutter/src/constants/constants.dart';
 import 'package:audienzz_sdk_flutter/src/message_codec/ad_message_codec.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -357,5 +358,98 @@ void main() {
     await controller.setCollapsed(true);
     expect(calls.last.method, 'setAnchorCollapsed');
     expect(calls.last.arguments, {'anchorId': id, 'collapsed': true});
+  });
+
+  group('inline', () {
+    Future<void> event(Object? id, String name, Map<String, Object?> extra) =>
+        nativeSays(
+            'onAnchorEvent', {'anchorId': id, 'eventName': name, ...extra});
+
+    Widget column(Widget anchor) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              const Expanded(child: SizedBox()),
+              anchor,
+              const SizedBox(height: 56), // the app's own bottom navigation
+            ],
+          ),
+        );
+
+    testWidgets('asks native for an inline anchor and hosts it in a view',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final heights = <double>[];
+      await tester.pumpWidget(column(AudienzzAnchorBanner(
+        adConfigId: '9001',
+        inline: true,
+        onInlineHeightChanged: heights.add,
+      )));
+      final args = lastAttach();
+      expect(args['inline'], isTrue);
+      final view = tester.widget<UiKitView>(find.byType(UiKitView));
+      expect(view.viewType, Constants.anchorInlineViewName);
+      expect(view.creationParams, args['anchorId']);
+      // 0 high until the first ad.
+      expect(tester.getSize(find.byType(AudienzzAnchorBanner)).height, 0);
+
+      await event(args['anchorId'], 'onInlineHeightChanged', {'height': 84.0});
+      await tester.pump();
+      expect(tester.getSize(find.byType(AudienzzAnchorBanner)).height, 84);
+      expect(heights, [84.0]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('Android starts 1 px high so the platform view is created',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001', inline: true),
+      ));
+      expect(find.byType(PlatformViewLink), findsOneWidget);
+      expect(tester.getSize(find.byType(AudienzzAnchorBanner)).height, 1);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('docked by default: no platform view, no space',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001'),
+      ));
+      expect(lastAttach().containsKey('inline'), isFalse);
+      expect(find.byType(UiKitView), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('another page removes the view, its return brings it back',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001', inline: true),
+      ));
+      await reportPage('article');
+      await tester.pump();
+      expect(find.byType(UiKitView), findsNothing);
+      await reportPage('home');
+      await tester.pump();
+      expect(find.byType(UiKitView), findsOneWidget);
+      expect(anchorCalls().map((c) => c.method),
+          ['attachAnchor', 'detachAnchor', 'attachAnchor']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('switching inline on docks again', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001'),
+      ));
+      await tester.pumpWidget(column(
+        const AudienzzAnchorBanner(adConfigId: '9001', inline: true),
+      ));
+      expect(lastAttach()['inline'], isTrue);
+      expect(find.byType(UiKitView), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 }

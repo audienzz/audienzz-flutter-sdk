@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **Anchor: inline mode, hidden until the first ad.** `AudienzzAnchorBanner(inline: true)` puts
+  the anchor where the widget is, full width, e.g. above the app's own bottom navigation, instead of
+  docking it to the screen edge: it takes space in the layout (0 until the first ad, then ad plus
+  tab; 1 logical pixel on Android, which needs a size to create the platform view) and reports its
+  height through `onInlineHeightChanged`. Both modes show nothing (no bar, tab or inset) until the
+  first ad. Needs the native SDKs with `attachInline`.
 - **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
   enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
   takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.

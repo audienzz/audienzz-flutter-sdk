@@ -3,10 +3,16 @@ import 'dart:convert';
 
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
+import 'package:audienzz_sdk_flutter/src/constants/constants.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The screen edge an [AudienzzAnchorBanner] docks to.
@@ -80,6 +86,13 @@ class AudienzzAnchorController {
 /// page reported last): reporting another page removes it, and when its page
 /// comes back it docks again with a fresh ad. Removing the widget removes it.
 ///
+/// With [inline], the anchor is a normal full-width widget where you put it
+/// instead, e.g. right above a custom bottom navigation bar: it takes space in
+/// your layout (0 until the first ad) and does not touch the safe area.
+///
+/// Nothing shows before the first ad arrives, and nothing at all without a
+/// fill.
+///
 /// Settings left `null` come from the ad config's backend `anchorConfig`.
 ///
 /// ```dart
@@ -117,6 +130,8 @@ class AudienzzAnchorBanner extends StatefulWidget {
     this.onAdSizeChanged,
     this.onCollapseChanged,
     this.onClose,
+    this.inline = false,
+    this.onInlineHeightChanged,
   });
 
   final String adConfigId;
@@ -190,6 +205,17 @@ class AudienzzAnchorBanner extends StatefulWidget {
   /// The reader closed the anchor (control style [AnchorControlStyle.close]).
   final VoidCallback? onClose;
 
+  /// Inline mode: the anchor sits where this widget is, full width, and takes
+  /// space in the layout (0 until the first ad, then the ad plus the tab)
+  /// instead of docking to the screen edge. Use it to place the anchor above
+  /// your own bottom navigation. On Android the widget is 1 logical pixel high
+  /// (transparent) until the first ad: a platform view needs a size to be
+  /// created. Default `false` (docked).
+  final bool inline;
+
+  /// Inline mode: the anchor's height whenever it changes (0 while empty).
+  final void Function(double height)? onInlineHeightChanged;
+
   @override
   State<AudienzzAnchorBanner> createState() => _AudienzzAnchorBannerState();
 }
@@ -202,6 +228,9 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
   String? _page;
   bool _pageResolved = false;
   bool _attached = false;
+
+  /// Inline mode: the anchor's height as native reports it.
+  double _inlineHeight = 0;
 
   /// Waiting for the scroll trigger, which Dart drives (see
   /// [AudienzzAnchorBanner.showAfterScrollPoints]).
@@ -247,6 +276,7 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         oldWidget.collapsibleMinIntervalSeconds !=
             widget.collapsibleMinIntervalSeconds ||
         oldWidget.closeDuration != widget.closeDuration ||
+        oldWidget.inline != widget.inline ||
         !_sameColors(oldWidget.colors, widget.colors);
     if (changed && _attached) {
       // Native docks a new anchor with the new settings.
@@ -423,6 +453,8 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
       return;
     }
     _attached = true;
+    _inlineHeight = 0;
+    _rebuildInline();
     final colors = widget.colors?.toMap();
     final slotTargeting = SlotTargeting.normalize(widget.slotTargeting);
     unawaited(
@@ -431,6 +463,7 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         'adConfigId': widget.adConfigId,
         'adConfig': jsonEncode(config.toJson()),
         if (_page != null) 'pageKey': _page,
+        if (widget.inline) 'inline': true,
         if (widget.position != null) 'position': widget.position!.name,
         if (widget.controlStyle != null) 'control': widget.controlStyle!.name,
         if (widget.collapsible != null) 'collapsible': widget.collapsible,
@@ -460,7 +493,28 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
       return;
     }
     _attached = false;
+    _inlineHeight = 0;
+    _rebuildInline();
     unawaited(_invoke('detachAnchor', {'anchorId': _anchorId}));
+  }
+
+  /// Inline, [_attached] decides whether the platform view is in the tree.
+  /// From inside a build (first dependencies, a widget update) the coming
+  /// build reads it anyway.
+  void _rebuildInline() {
+    if (!mounted || !widget.inline) {
+      return;
+    }
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _setCollapsed(bool collapsed) async {
@@ -524,6 +578,12 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         widget.onCollapseChanged?.call(args['collapsed'] == true);
       case 'onClose':
         widget.onClose?.call();
+      case 'onInlineHeightChanged':
+        final height = (args['height'] as num?)?.toDouble() ?? 0;
+        if (height != _inlineHeight) {
+          setState(() => _inlineHeight = height);
+        }
+        widget.onInlineHeightChanged?.call(height);
     }
   }
 
@@ -538,5 +598,53 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
       jsonEncode(SlotTargeting.normalize(b));
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    if (!widget.inline || !_attached) {
+      return const SizedBox.shrink();
+    }
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    // An Android platform view is only created once it has a size.
+    final height = android && _inlineHeight <= 0 ? 1.0 : _inlineHeight;
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: android ? _androidInlineView() : _iosInlineView(),
+    );
+  }
+
+  Widget _iosInlineView() => UiKitView(
+        key: ValueKey<int>(_anchorId),
+        viewType: Constants.anchorInlineViewName,
+        creationParams: _anchorId,
+        layoutDirection: TextDirection.ltr,
+        creationParamsCodec: const StandardMessageCodec(),
+      );
+
+  /// Texture layer hybrid composition, with the same touch handling as the
+  /// banner's `AdWidget` (see there).
+  Widget _androidInlineView() => PlatformViewLink(
+        key: ValueKey<int>(_anchorId),
+        viewType: Constants.anchorInlineViewName,
+        surfaceFactory: (_, controller) => AndroidViewSurface(
+          controller: controller as AndroidViewController,
+          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
+            Factory<TapGestureRecognizer>(TapGestureRecognizer.new),
+            Factory<LongPressGestureRecognizer>(
+              LongPressGestureRecognizer.new,
+            ),
+          },
+          hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        ),
+        onCreatePlatformView: (params) {
+          final controller = PlatformViewsService.initAndroidView(
+            id: params.id,
+            viewType: Constants.anchorInlineViewName,
+            layoutDirection: TextDirection.ltr,
+            creationParams: _anchorId,
+            creationParamsCodec: const StandardMessageCodec(),
+          )..addOnPlatformViewCreatedListener(params.onPlatformViewCreated);
+          unawaited(controller.create());
+          return controller;
+        },
+      );
 }
