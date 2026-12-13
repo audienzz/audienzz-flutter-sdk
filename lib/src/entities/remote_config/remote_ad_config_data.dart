@@ -1,3 +1,5 @@
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/fit_filter.dart';
+
 class RemoteAdConfigData {
   const RemoteAdConfigData({
     required this.adType,
@@ -9,6 +11,7 @@ class RemoteAdConfigData {
     this.stickyTopOffset,
     this.preloadDistancePages,
     this.refreshOnBack = false,
+    this.fitFilter,
   });
 
   factory RemoteAdConfigData.fromJson(Map<String, dynamic> json) {
@@ -28,6 +31,7 @@ class RemoteAdConfigData {
       preloadDistancePages: _nonNegativeInt(json['preloadDistancePages']),
       // Only a JSON boolean `true` turns it on.
       refreshOnBack: json['refreshOnBack'] == true,
+      fitFilter: FitFilter.fromJson(json['fitFilter']),
     );
   }
 
@@ -71,6 +75,10 @@ class RemoteAdConfigData {
   /// the ad across leaving and returning.
   final bool refreshOnBack;
 
+  /// Fit filter: request only the sizes that fit the slot. `null` (off, all
+  /// configured sizes) when absent or not an object.
+  final FitFilter? fitFilter;
+
   /// Same bounds as the native SDKs (a 32-bit Int): a larger number, or a
   /// non-finite one (`1e309` decodes to infinity), is treated as absent.
   static const _maxInt32 = 2147483647;
@@ -101,5 +109,6 @@ class RemoteAdConfigData {
         if (preloadDistancePages != null)
           'preloadDistancePages': preloadDistancePages,
         if (refreshOnBack) 'refreshOnBack': true,
+        if (fitFilter != null) 'fitFilter': fitFilter!.toJson(),
       };
 }

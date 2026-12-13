@@ -7,6 +7,7 @@ import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_config
 import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
 import 'package:audienzz_sdk_flutter/src/utils/ad_size_mapper.dart';
+import 'package:audienzz_sdk_flutter/src/utils/size_fit_filter.dart';
 
 final class RemoteBannerAd extends BannerAd {
   RemoteBannerAd({
@@ -38,7 +39,7 @@ final class RemoteBannerAd extends BannerAd {
     Map<String, List<String>>? slotTargeting,
   }) : super(
           slotTargeting: SlotTargeting.merge(
-            _getConfig(configId)?.targeting,
+            _getRemoteTargeting(configId),
             slotTargeting,
           ),
           // GAM gets the GAM slot's sizes and Prebid gets Prebid's, the split
@@ -81,7 +82,7 @@ final class RemoteBannerAd extends BannerAd {
     super.pageKey,
   }) : super(
           slotTargeting:
-              SlotTargeting.merge(_getConfig(configId)?.targeting, null),
+              SlotTargeting.merge(_getRemoteTargeting(configId), null),
           sizes: _getSizes(configId),
           prebidSizes: _getPrebidSizes(configId),
           headerBidding: _getPrebidSizes(configId) != null,
@@ -112,8 +113,28 @@ final class RemoteBannerAd extends BannerAd {
     return AudienzzRemoteConfig.instance.remoteConfigFor(configId);
   }
 
+  /// `gamConfig.adSizes`, cut to the sizes that fit when the ad config's fit
+  /// filter is on (see [SizeFitFilter]).
   static Set<AdSize> _getSizes(String configId) {
-    return AdSizeMapper.map(_getConfig(configId)?.gamConfig.adSizes ?? []);
+    final config = _getConfig(configId);
+    final sizes = AdSizeMapper.map(config?.gamConfig.adSizes ?? []);
+    return SizeFitFilter.filter(
+            sizes, config?.config.fitFilter, FitSpace.current())
+        .toSet();
+  }
+
+  /// The ad config's key-values, plus `au_bp` (the slot width, rounded down
+  /// to 10) when the fit filter is on.
+  static Map<String, List<String>>? _getRemoteTargeting(String configId) {
+    final config = _getConfig(configId);
+    final targeting = config?.targeting;
+    final space = FitSpace.current();
+    // No measurable window: no breakpoint (the filter leaves the sizes alone).
+    if (config?.config.fitFilter == null || space.width <= 0) return targeting;
+    return {
+      ...?targeting,
+      'au_bp': [SizeFitFilter.breakpointValue(space)],
+    };
   }
 
   /// `prebidConfig.adSizes`, largest first — the order the native remote
@@ -123,9 +144,13 @@ final class RemoteBannerAd extends BannerAd {
   /// (`headerBidding: false`), as the native remote banners do; the plugins
   /// still build their Prebid ad unit from [sizes], which is never sent.
   static Set<AdSize>? _getPrebidSizes(String configId) {
-    final adSizes = _getConfig(configId)?.prebidConfig.adSizes ?? [];
-    final sizes = AdSizeMapper.map(adSizes).toList()
-      ..sort((a, b) => (b.width * b.height).compareTo(a.width * a.height));
+    final config = _getConfig(configId);
+    final adSizes = config?.prebidConfig.adSizes ?? [];
+    final sizes = SizeFitFilter.filter(
+      AdSizeMapper.map(adSizes),
+      config?.config.fitFilter,
+      FitSpace.current(),
+    )..sort((a, b) => (b.width * b.height).compareTo(a.width * a.height));
     return sizes.isEmpty ? null : sizes.toSet();
   }
 
@@ -189,7 +214,8 @@ final class RemoteBannerAd extends BannerAd {
     // construction. If this ad was built before remote config was available,
     // they were baked empty even though the config exists now — that would be
     // a silent no-fill. Surface it instead of loading an unusable request.
-    if (adUnitId.isEmpty || sizes.isEmpty) {
+    if (adUnitId.isEmpty ||
+        (sizes.isEmpty && _getConfig(configId)?.config.fitFilter == null)) {
       log('RemoteBannerAd "$configId" was constructed before remote config '
           'was available; its ad unit/sizes are empty.');
       onAdFailedToLoad(
@@ -200,6 +226,17 @@ final class RemoteBannerAd extends BannerAd {
               'config was available. Construct it after awaiting '
               'initializeRemote().',
         ),
+      );
+      return;
+    }
+    // With the fit filter on, no configured GAM size may fit the slot: nothing
+    // is requested then (as the native SDKs skip the request).
+    if (sizes.isEmpty) {
+      log('RemoteBannerAd $configId: no configured size fits '
+          '${FitSpace.current()} — not requesting');
+      onAdFailedToLoad(
+        this,
+        const AdError(code: -1, message: 'No configured ad size fits the slot'),
       );
       return;
     }
