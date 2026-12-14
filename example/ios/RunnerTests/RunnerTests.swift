@@ -431,7 +431,8 @@ final class RunnerTests: XCTestCase {
     private var probes: [(CGSize?) -> Void] = []
 
     private func prebidResizeBanner(enabled: Bool, adId: NSNumber,
-                                    prebidSize: CGSize = CGSize(width: 300, height: 250)) -> FBannerAd {
+                                    prebidSize: CGSize = CGSize(width: 300, height: 250),
+                                    includeFluid: Bool = false) -> FBannerAd {
         let ad = FBannerAd(adUnitId: "/96628199/multi-size", auConfigId: "test",
             sizes: [FAdSize(width: 300, height: 250), FAdSize(width: 300, height: 600)],
             isAdaptiveSize: false, isLazyLoad: true,
@@ -440,7 +441,7 @@ final class RunnerTests: XCTestCase {
             videoPlaybackMethods: [], videoBitrate: FVideoBitrate(min: 0, max: 0),
             videoDuration: FVideoDuration(min: 0, max: 0), pbAdSlot: nil, gpId: nil,
             customImpOrtbConfig: nil, pageKey: "route-1", rootViewController: UIViewController(),
-            adId: adId, manager: manager, resizeToPrebidCreative: enabled)
+            adId: adId, manager: manager, resizeToPrebidCreative: enabled, includeFluid: includeFluid)
         ad.pauseAutoRefresh() // No live auctions: drive the installed callbacks directly.
         ad.loadGoogle = { _, _ in }
         ad.currentPrebidCreativeSize = { prebidSize }
@@ -515,6 +516,29 @@ final class RunnerTests: XCTestCase {
         ad.bannerViewDidReceiveAd(google)
         XCTAssertEqual(reportedHeights(), [600])
         XCTAssertEqual(ad.getPlatformAdSize()?.height, 600)
+    }
+
+    /// SV ePaper (fluid out-of-page unit, Prebid 320x50 win, 637pt tile): resizing Google's view to
+    /// the Prebid size fought the SDK's full-width fluid layout. Each resize made Google announce a
+    /// size, the SDK reported tile width x height, which differed again (stack overflow on the
+    /// simulator); on devices Google re-requested the ad after every size change instead.
+    func testAFluidSlotNeverResizesGooglesViewToThePrebidCreative() throws {
+        let ad = prebidResizeBanner(enabled: true, adId: 63, prebidSize: CGSize(width: 320, height: 50),
+                                    includeFluid: true)
+        defer { ad.dispose() }
+        XCTAssertFalse(ad.resizesToPrebidCreative)
+        let native = try XCTUnwrap(ad.auBannerView)
+        let google = AdManagerBannerView(adSize: adSizeFor(cgSize: CGSize(width: 320, height: 50)))
+        probes.removeAll()
+        messenger.calls.removeAll()
+        try XCTUnwrap(native.onLoadRequest)(AdManagerRequest())
+        try XCTUnwrap(native.onAdSizeChanged)(CGSize(width: 637, height: 50)) // tile width x creative height
+        ad.bannerViewDidReceiveAd(google)
+        ad.adView(google, didReceiveAppEvent: "Prebid", with: nil)
+        XCTAssertEqual(google.adSize.size, CGSize(width: 320, height: 50), "Google's size is left alone")
+        XCTAssertEqual(probes.count, 0, "nothing to decide: no markup probe")
+        XCTAssertEqual(reportedHeights(), [50])
+        XCTAssertEqual(ad.getPlatformAdSize()?.width, 637)
     }
 
     func testResizeIsOnUnlessTurnedOff() {

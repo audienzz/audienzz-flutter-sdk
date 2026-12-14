@@ -1,5 +1,13 @@
 ## Unreleased
 
+- **iOS: no reload loop in fluid slots when a Prebid bid wins.** In a slot whose ad config sets
+  `gamConfig.includeFluid`, the iOS plugin resized Google's view to the Prebid creative size while
+  the native SDK keeps that view as wide as the slot. Each side undid the other after every load:
+  Google answered the size change with a new request of its own (same bid, no new auction; seen on
+  iPad ePaper as dozens of GAM and Xandr impressions per minute on a blank page), and on the
+  simulator the two size callbacks recursed until the app crashed. `resizeToPrebidCreative` no
+  longer applies to fluid slots; Google centers a fixed-size creative inside the fluid view, as in
+  the native SDK. Android was not affected (it resizes once per load).
 - **Anchor: inline mode, hidden until the first ad.** `AudienzzAnchorBanner(inline: true)` puts
   the anchor where the widget is, full width, e.g. above the app's own bottom navigation, instead of
   docking it to the screen edge: it takes space in the layout (0 until the first ad, then ad plus

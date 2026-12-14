@@ -1140,7 +1140,7 @@ await AudienzzSdkFlutter.instance.setBlankOnScreenReload(true);
 
 ## InterstitialAd (extends AdWithoutView)
 
-An interstitial's formats and API frameworks are not arguments: they are backend-controlled (`prebidConfig.format` / `prebidConfig.apis`). A `RemoteInterstitialAd` uses its ad config's values; a hand-built `InterstitialAd` requests banner + video with MRAID 1/2/3 + OMID 1. See [docs/interstitial-capabilities.md](docs/interstitial-capabilities.md).
+An interstitial's formats and API frameworks are not arguments: they are backend-controlled (`prebidConfig.format` / `prebidConfig.apis`). A `RemoteInterstitialAd` uses its ad config's values; a hand-built `InterstitialAd`, like an ad config without a format, requests banner only with MRAID 1/2/3 + OMID 1. See [docs/interstitial-capabilities.md](docs/interstitial-capabilities.md).
 
 | Property/Method     | Type                                               | Description                                                   |
 |---------------------|----------------------------------------------------|---------------------------------------------------------------|
