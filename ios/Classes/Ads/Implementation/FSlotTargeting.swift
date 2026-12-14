@@ -16,13 +16,27 @@ enum FSlotTargeting {
         return result
     }
 
-    /// Replaces the app's slot key-values on `owner` (any original ad view). Before its first load.
-    static func apply(_ targeting: [String: [String]], to owner: NSObject?) {
-        guard !targeting.isEmpty, let owner,
+    /// Replaces the app's slot key-values on `owner` (any original ad view). Before its first load;
+    /// `clearing` also sends an empty map, to drop keys set before (an anchor's live update).
+    ///
+    /// `sdk`: the SDK's own key-values Dart works out (`au_bp`, `au_sm`). A native SDK that owns
+    /// these keys drops them from the app's layer, so they go to its SDK layer (`setSdkKeyValues:`);
+    /// an older one has no such layer and gets them with the app's.
+    static func apply(_ targeting: [String: [String]], to owner: NSObject?, clearing: Bool = false,
+                      sdk: [String: [String]] = [:]) {
+        guard clearing || !targeting.isEmpty || !sdk.isEmpty, let owner,
               owner.responds(to: NSSelectorFromString("slotTargeting")),
               let slot = owner.value(forKey: "slotTargeting") as? NSObject else { return }
         let replace = NSSelectorFromString("replaceWith:")
         guard slot.responds(to: replace) else { return }
-        slot.perform(replace, with: targeting as NSDictionary)
+        let setSdk = NSSelectorFromString("setSdkKeyValues:")
+        if sdk.isEmpty || slot.responds(to: setSdk) {
+            slot.perform(replace, with: targeting as NSDictionary)
+            if !sdk.isEmpty {
+                slot.perform(setSdk, with: sdk.compactMapValues(\.first) as NSDictionary)
+            }
+        } else {
+            slot.perform(replace, with: targeting.merging(sdk) { $1 } as NSDictionary)
+        }
     }
 }

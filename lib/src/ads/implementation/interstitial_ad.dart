@@ -13,9 +13,9 @@ import 'package:audienzz_sdk_flutter/src/entities/video_parameters/video_duratio
 /// Class for work with interstitial ads.
 ///
 /// The formats and API frameworks it requests are not arguments: they are
-/// backend-controlled. A hand-built interstitial asks for banner and video
-/// with MRAID 1/2/3 + OMID 1; a [RemoteInterstitialAd] uses its ad config's
-/// `prebidConfig.format` / `prebidConfig.apis`.
+/// backend-controlled. A hand-built interstitial asks for banner only with
+/// MRAID 1/2/3 + OMID 1; a [RemoteInterstitialAd] uses its ad config's
+/// `prebidConfig.format` / `prebidConfig.apis` (banner when it has none).
 class InterstitialAd extends AdWithoutView {
   const InterstitialAd({
     required super.adUnitId,

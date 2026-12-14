@@ -10,6 +10,10 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
     private let adUnitId: String
     /// Per-ad key-values from Dart (`slotTargeting`); set before `load`.
     var slotTargeting: [String: [String]] = [:]
+    /// The SDK's own key-values Dart works out for a remote banner (`au_bp`, `au_sm`).
+    var sdkSlotTargeting: [String: [String]] = [:]
+    /// This ad replaces one its slot cleared (Dart `clearDistanceDp`); set before `load`.
+    var continuesSlot = false
     private let auConfigId: String
     private let sizes: [FAdSize]
     /// Sizes for the Prebid ad unit when they differ from [sizes]; nil or empty means use [sizes].
@@ -281,6 +285,13 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         auBannerView?.reloadAd()
     }
 
+    /// The slot came back (Dart refresh on return): a refresh now if the creative is at least
+    /// `minSeconds` old and nothing else owns the slot. Dart decided it is back, so it may start
+    /// off screen; Dart waits for the screen itself when the return distance is 0.
+    func refreshOnReturn(minSeconds: Int) {
+        auBannerView?.refreshOnReturn(minSeconds: TimeInterval(minSeconds))
+    }
+
     // MARK: - Init
 
     init(
@@ -317,7 +328,14 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         scrollAwareLoading: Bool = false,
         scrollMinDwellMillis: Int = 1_000
     ) {
-        self.resizeToPrebidCreative = resizeToPrebidCreative
+        // Not in a fluid slot. Its Google view spans the slot and the SDK reports the slot's width
+        // with the creative's height, so a resize to the Prebid size never matches what comes back:
+        // every resize made Google announce a size change, which resized again (stack overflow),
+        // and the SDK's full-width layout after it changed Google's size again, which Google
+        // answers with a request of its own (one Prebid bid served dozens of times, a blank tile).
+        // Google already centers a fixed creative inside the fluid view; the native SDK does not
+        // resize fluid slots either.
+        self.resizeToPrebidCreative = resizeToPrebidCreative && !includeFluid
         self.includeFluid = includeFluid
         self.keepsAdAcrossPages = keepsAdAcrossPages
         self.galleryMode = galleryMode
@@ -409,7 +427,7 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         // False serves GAM-only: the banner never asks Prebid and reports no bid events. A remote
         // banner with no Prebid sizes turns it off. Must precede createAd, which starts the first load.
         auBannerView?.headerBiddingEnabled = headerBidding
-        FSlotTargeting.apply(slotTargeting, to: auBannerView)
+        FSlotTargeting.apply(slotTargeting, to: auBannerView, sdk: sdkSlotTargeting)
         // Before createAd, which is where the first lazy check runs.
         auBannerView?.scrollAwareLoading = scrollAwareLoading
         auBannerView?.scrollMinDwellMillis = scrollMinDwellMillis
@@ -425,6 +443,9 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         auBannerView?.fillsWidthWithAdSubview = includeFluid
         // Before createAd, which is where the ad joins its page.
         auBannerView?.keepsAdAcrossPages = keepsAdAcrossPages
+        // Before the first auction: it is reported as a reload of the slot, whose au_slot and
+        // hb_refresh_count continue through the shared request context.
+        if continuesSlot { auBannerView?.markContinuesSlot() }
         // Flutter owns viewport/cover reporting: UIKit cannot see Flutter's scroll clips or
         // painted overlays. Keep the native viewport gate off and feed the SDK-owned refresh
         // controller through the host pause/resume API instead.

@@ -7,10 +7,17 @@
 /// key-values, e.g. `department=accueil,position=wideboard_3`. Needs a native
 /// SDK with per-slot key-values; an older one ignores them.
 abstract final class SlotTargeting {
-  /// Every value a list, blank keys and values dropped.
+  /// Keys only the SDK sets on a slot: `au_bp` (slot width, rounded down to
+  /// 10) and `au_sm` (the matched size-mapping rule). Dropped from the app's
+  /// and the ad config's key-values; the SDK sends its own values separately.
+  static const sdkOwnedKeys = {'au_bp', 'au_sm'};
+
+  /// Every value a list, blank keys and values dropped, and SDK-owned keys
+  /// ([sdkOwnedKeys]) too.
   static Map<String, List<String>> normalize(Map<String, List<String>>? raw) {
     final result = <String, List<String>>{};
     raw?.forEach((key, values) {
+      if (sdkOwnedKeys.contains(key.trim())) return;
       final cleaned = values
           .map((v) => v.trim())
           .where((v) => v.isNotEmpty)
@@ -23,13 +30,20 @@ abstract final class SlotTargeting {
     return result;
   }
 
-  /// The ad config's `targeting` with the app's keys on top (the app wins a
-  /// key both set).
+  /// The ad config's `targeting` and the app's key-values added up: a key
+  /// both set gets the values of both, each once, the ad config's first
+  /// (`{'position': ['wideboard_3']}` + `{'position': ['top']}` →
+  /// `{'position': ['wideboard_3', 'top']}`). Neither overrides the other.
   static Map<String, List<String>> merge(
     Map<String, List<String>>? fromConfig,
     Map<String, List<String>>? fromApp,
-  ) =>
-      {...normalize(fromConfig), ...normalize(fromApp)};
+  ) {
+    final result = normalize(fromConfig);
+    normalize(fromApp).forEach((key, values) {
+      result[key] = {...?result[key], ...values}.toList();
+    });
+    return result;
+  }
 
   /// The ad config's `targeting` object: each value a string or a list of
   /// strings. Anything else is dropped; a malformed field yields `null`, never

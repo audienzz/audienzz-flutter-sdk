@@ -180,6 +180,11 @@ class BannerAd extends AdWithView {
   /// [SlotTargeting]. Read when the ad is loaded.
   final Map<String, List<String>> slotTargeting;
 
+  /// Key-values the SDK works out for this slot (`au_bp`, `au_sm`; see
+  /// [SlotTargeting.sdkOwnedKeys]). Empty except for remote banners with a
+  /// size mapping or fit filter. Not for apps.
+  Map<String, List<String>> get sdkSlotTargeting => const {};
+
   /// Install the durable publisher pause BEFORE the first request.
   ///
   /// `pauseAutoRefresh()` after `load()` is too late for an eager banner: the

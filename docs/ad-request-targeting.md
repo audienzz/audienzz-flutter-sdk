@@ -57,6 +57,15 @@ No analytics schema or refresh scheduling behavior changes. Rendering-API reques
 this change. GAM-managed automatic refresh is not an SDK-owned request and does not advance
 these counters; keep GAM automatic refresh unset, as required by the SDK-owned refresh setup.
 
+## `au_bp` and `au_sm` (sizes per slot)
+
+Remote banners whose ad config has `config.fitFilter` or `config.sizeMapping` send:
+- `au_bp`: the window width in dp, rounded down to 10 (Flutter measures the window, not the slot);
+- `au_sm`: the `minWidthDp` of the matched size-mapping rule, only when a rule matched.
+
+Both go to GAM and Prebid. They are the SDK's own keys: values under these names in the app's
+`slotTargeting` or the ad config's `targeting` are dropped. See `docs/ad-sizes-per-slot.md`.
+
 ## Publisher key-values and the SDK's, side by side
 
 The SDK preserves publisher key-values outside its reserved names, and a publisher can never remove or override the
@@ -69,7 +78,7 @@ Every auction's GAM request is assembled from three layers, later ones winning a
    `AdManagerAdRequest.Builder` (Android) passed to the ad.
 2. **Global targeting** — `addGlobalTargeting` (iOS `AUTargeting`, Android
    `AudienzzTargetingParams`, and the React Native / Flutter `Targeting` APIs, which forward to them).
-3. **The SDK's keys** — `au_sdk`, `au_page_seq`, `au_slot`, `hb_refresh_count` and any reserved
+3. **The SDK's keys** — `au_sdk`, `au_bp`, `au_sm`, `au_page_seq`, `au_slot`, `hb_refresh_count` and any reserved
    bridge keys. `removeGlobalTargeting` / `clearGlobalTargeting` cannot remove them, and a publisher
    key of the same name is replaced (or removed for interstitial `au_slot`).
 

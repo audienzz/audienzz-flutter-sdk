@@ -25,6 +25,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+/// A slot's distance to the visible area in logical pixels (negative while it
+/// overlaps it; `null` when it cannot be measured: not laid out, not painted),
+/// and whether it is refresh-eligible right now (the same verdict the viewport
+/// gate sends to native).
+typedef SlotDistanceListener = void Function(
+  double? distance, {
+  required bool eligible,
+});
+
 final adInstanceManager = AdInstanceManager();
 
 final class AdInstanceManager {
@@ -348,8 +357,11 @@ final class AdInstanceManager {
     final id = adIdFor(ad);
     final width = arguments?['width'] as num?;
     final height = arguments?['height'] as num?;
-    if (id == null || width == null || height == null ||
-        width <= 0 || height <= 0) {
+    if (id == null ||
+        width == null ||
+        height == null ||
+        width <= 0 ||
+        height <= 0) {
       return;
     }
     final size = AdSize(width: width.toInt(), height: height.toInt());
@@ -498,12 +510,46 @@ final class AdInstanceManager {
       DateTime.now().microsecondsSinceEpoch.toString();
   int _nextRequestSlot = 0;
 
-  String _requestSlotFor(Object owner) => _requestSlots[owner] ??=
-      'flutter-$_requestSession-${_nextRequestSlot++}';
+  String _requestSlotFor(Object owner) =>
+      _requestSlots[owner] ??= 'flutter-$_requestSession-${_nextRequestSlot++}';
 
   /// Managed widgets retain the slot across internal Ad replacements.
   void bindRequestSlot(Ad ad, Object owner) {
     _requestSlots[ad] = _requestSlotFor(owner);
+  }
+
+  final Expando<bool> _continuesSlot = Expando<bool>();
+
+  /// [ad] replaces one its slot cleared (`clearDistanceDp`): its first auction
+  /// is reported as a reload of the slot (`is_refresh`, `slot_reload=1`). Bind
+  /// it to the same request slot as well. Before [loadBannerAd].
+  void markContinuesSlot(Ad ad) => _continuesSlot[ad] = true;
+
+  final Expando<SlotDistanceListener> _distanceListeners =
+      Expando<SlotDistanceListener>();
+
+  /// Asks the [AdWidget] showing [ad] to report its distance to the visible
+  /// area on every visibility poll (`null` removes it). Off by default: only a
+  /// slot with distance-driven settings pays for the measurement.
+  void setSlotDistanceListener(Ad ad, SlotDistanceListener? listener) =>
+      _distanceListeners[ad] = listener;
+
+  SlotDistanceListener? slotDistanceListenerFor(Ad ad) =>
+      _distanceListeners[ad];
+
+  /// The slot came back (refresh on return): native refreshes it now if it
+  /// shows a creative at least [minSeconds] old and nothing else owns it (a
+  /// request in flight, a hold, an inactive page). The caller decides when the
+  /// slot is back; native does not wait for the screen.
+  Future<void> refreshBannerOnReturn(BannerAd ad, {required int minSeconds}) {
+    final adId = adIdFor(ad);
+    if (adId == null) {
+      return Future<void>.value();
+    }
+    return methodChannel.invokeMethod<void>(
+      'refreshBannerOnReturn',
+      {'adId': adId, 'minSeconds': minSeconds},
+    );
   }
 
   /// The page each ad was created under, so an [AdWidget] can tell whether a
@@ -555,8 +601,7 @@ final class AdInstanceManager {
           'adSizes': ad.sizes.toList(),
           // Absent unless it differs by construction; both plugins fall back
           // to adSizes, so an older plugin or a hand-built banner is unchanged.
-          if (ad.prebidSizes != null)
-            'prebidAdSizes': ad.prebidSizes!.toList(),
+          if (ad.prebidSizes != null) 'prebidAdSizes': ad.prebidSizes!.toList(),
           // Absent unless off, for the same reason.
           if (!ad.headerBidding) 'headerBidding': false,
           // Always explicit, so neither plugin falls back to a default of its
@@ -599,6 +644,11 @@ final class AdInstanceManager {
           // Absent unless set, so an older plugin is unchanged.
           if (ad.slotTargeting.isNotEmpty)
             'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
+          // au_bp / au_sm, for the native SDK's own layer. Absent unless set.
+          if (ad.sdkSlotTargeting.isNotEmpty)
+            'sdkSlotTargeting': ad.sdkSlotTargeting,
+          // Absent unless set, so an older plugin is unchanged.
+          if (_continuesSlot[ad] ?? false) 'continuesSlot': true,
         },
       );
       // Plugins that predate the reply answer null: not kept.
@@ -656,11 +706,12 @@ final class AdInstanceManager {
   /// and [RemoteInterstitialAd] cannot be subclassed, so an app cannot put
   /// its own values here.
   ///
-  /// A missing or unknown format is sent as `banner`. Left to native, it
-  /// becomes banner + video, and that video impression (no player size,
-  /// VAST 2.0 only) took bids away from banner-only interstitials that
-  /// requested no video before 0.3.0. Video is opt-in per placement through
-  /// the ad config.
+  /// A missing or unknown format is sent as `banner`. Native versions up to
+  /// iOS 0.4.8 / Android 0.3.7 made it banner + video, and that video
+  /// impression (no player size, VAST 2.0 only) took bids away from
+  /// banner-only interstitials that requested no video before 0.3.0; newer
+  /// natives default to banner as well. Video is opt-in per placement
+  /// through the ad config.
   Map<String, Object> _backendCapabilities(InterstitialAd ad) {
     final prebid = ad is RemoteInterstitialAd
         ? AudienzzRemoteConfig.instance
@@ -727,9 +778,9 @@ final class AdInstanceManager {
         if (ad.pbAdSlot != null) 'pbAdSlot': ad.pbAdSlot,
         if (ad.gpId != null) 'gpId': ad.gpId,
         if (ad.impOrtbConfig != null) 'impOrtbConfig': ad.impOrtbConfig,
-          // Absent unless set, so an older plugin is unchanged.
-          if (ad.slotTargeting.isNotEmpty)
-            'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
+        // Absent unless set, so an older plugin is unchanged.
+        if (ad.slotTargeting.isNotEmpty)
+          'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
       },
     ).then<void>((_) {}, onError: (Object error, StackTrace stack) {
       _failInterstitialLoad(ad, state, _interstitialError(error));

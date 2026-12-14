@@ -3,4 +3,5 @@ abstract final class Constants {
 
   static const methodChannelName = 'audienzz_sdk_flutter';
   static const nativeViewName = '$methodChannelName/ad_widget';
+  static const anchorInlineViewName = '$methodChannelName/anchor_inline';
 }
