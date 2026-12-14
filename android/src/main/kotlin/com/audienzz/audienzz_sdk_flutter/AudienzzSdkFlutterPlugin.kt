@@ -3,6 +3,7 @@ package com.audienzz.audienzz_sdk_flutter
 import com.audienzz.audienzz_sdk_flutter.ad_instance_manager.AdInstanceManager
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.BannerAd
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.FlutterSlotTargeting
+import com.audienzz.audienzz_sdk_flutter.anchor.AnchorInlineViewFactory
 import com.audienzz.audienzz_sdk_flutter.anchor.AnchorManager
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.InterstitialAd
 import com.audienzz.audienzz_sdk_flutter.ads.implementation.RewardAd
@@ -50,6 +51,10 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
         flutterPluginBinding.platformViewRegistry.registerViewFactory(
             NATIVE_VIEW_NAME,
             PlatformViewFactoryWrapper(adInstanceManager!!)
+        )
+        flutterPluginBinding.platformViewRegistry.registerViewFactory(
+            ANCHOR_INLINE_VIEW_NAME,
+            AnchorInlineViewFactory(anchorManager!!)
         )
     }
 
@@ -622,5 +627,6 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
     companion object {
         private const val CHANNEL_NAME = "audienzz_sdk_flutter"
         private const val NATIVE_VIEW_NAME = "${CHANNEL_NAME}/ad_widget"
+        private const val ANCHOR_INLINE_VIEW_NAME = "audienzz_sdk_flutter/anchor_inline"
     }
 }
