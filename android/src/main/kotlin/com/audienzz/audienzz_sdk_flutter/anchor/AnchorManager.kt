@@ -4,16 +4,20 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.ViewGroup
+import com.audienzz.audienzz_sdk_flutter.ads.implementation.FlutterSlotTargeting
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.LoadAdError
 import io.flutter.plugin.common.MethodChannel
 import org.audienzz.mobile.AudienzzAnchoredBannerView
 import org.audienzz.mobile.AudienzzPrebidMobile
+import java.lang.ref.WeakReference
 
 /**
  * The anchors Dart's `AudienzzAnchorBanner` widgets asked for. Each one is a native
  * [AudienzzAnchoredBannerView] docked to the activity's content view, so the FlutterView shrinks
- * by its height. Dart fetches the ad configs itself, so the one an anchor needs is handed to the
+ * by its height, or, inline, in the widget's platform view ([AnchorInlineViewFactory]), which Dart
+ * sizes from `onInlineHeightChanged`. Dart fetches the ad configs itself, so the one an anchor needs is handed to the
  * native SDK first ([AudienzzPrebidMobile.registerAdConfigs]).
  */
 internal class AnchorManager(private val channel: MethodChannel) {
@@ -26,13 +30,22 @@ internal class AnchorManager(private val channel: MethodChannel) {
         val position: String?,
         val control: String?,
         val collapsible: Boolean?,
+        val collapsibleMaxPerSession: Int?,
+        val collapsibleMinIntervalSeconds: Int?,
+        val closeDuration: String?,
+        val showAfterScrollPoints: Double?,
+        val showAfterSeconds: Double?,
         val colors: Map<*, *>?,
+        val slotTargeting: Map<String, List<String>>,
+        val inline: Boolean,
     )
 
     private var activity: Activity? = null
     private val requests = linkedMapOf<Int, Request>()
     private val anchors = mutableMapOf<Int, AudienzzAnchoredBannerView>()
     private val main = Handler(Looper.getMainLooper())
+    /** Inline platform views by anchor id (Dart attaches before Flutter creates the view). */
+    private val containers = mutableMapOf<Int, WeakReference<ViewGroup>>()
 
     fun setActivity(activity: Activity?) {
         if (activity === this.activity) return
@@ -53,7 +66,14 @@ internal class AnchorManager(private val channel: MethodChannel) {
             position = args["position"] as? String,
             control = args["control"] as? String,
             collapsible = args["collapsible"] as? Boolean,
+            collapsibleMaxPerSession = (args["collapsibleMaxPerSession"] as? Number)?.toInt(),
+            collapsibleMinIntervalSeconds = (args["collapsibleMinIntervalSeconds"] as? Number)?.toInt(),
+            closeDuration = args["closeDuration"] as? String,
+            showAfterScrollPoints = (args["showAfterScrollPoints"] as? Number)?.toDouble(),
+            showAfterSeconds = (args["showAfterSeconds"] as? Number)?.toDouble(),
             colors = args["colors"] as? Map<*, *>,
+            slotTargeting = readTargeting(args["slotTargeting"]),
+            inline = args["inline"] == true,
         )
         requests[id] = request
         dock(request)
@@ -65,8 +85,33 @@ internal class AnchorManager(private val channel: MethodChannel) {
         undock(id)
     }
 
+    /** Called by the inline platform view of anchor [id] when Flutter creates it. */
+    fun registerInlineContainer(id: Int, container: ViewGroup) {
+        containers[id] = WeakReference(container)
+        val request = requests[id] ?: return
+        if (request.inline && anchors[id] == null) dock(request)
+    }
+
+    /** The platform view went away: the anchor leaves it; a new view of the same id docks again. */
+    fun unregisterInlineContainer(id: Int, container: ViewGroup) {
+        if (containers[id]?.get() !== container) return
+        containers.remove(id)
+        if (anchors[id]?.parent === container) undock(id)
+    }
+
     fun setCollapsed(id: Int, collapsed: Boolean) {
         anchors[id]?.setCollapsed(collapsed)
+    }
+
+    /**
+     * Replaces the anchor's slot key-values; applies from its next auction, no re-dock. Kept for a
+     * dock on a new activity. Set on the anchor, which hands them to every banner it loads.
+     */
+    fun setSlotTargeting(id: Int, raw: Any?) {
+        val request = requests[id] ?: return
+        val targeting = readTargeting(raw)
+        requests[id] = request.copy(slotTargeting = targeting)
+        FlutterSlotTargeting.apply(anchors[id], targeting, clearing = true)
     }
 
     fun disposeAll() {
@@ -79,6 +124,11 @@ internal class AnchorManager(private val channel: MethodChannel) {
             return
         }
         val id = request.id
+        val container = if (request.inline) {
+            containers[id]?.get() ?: return // docks when its platform view registers
+        } else {
+            null
+        }
         val view = AudienzzAnchoredBannerView(activity, request.adConfigId)
         // Only what the app set: an unset value is left to the backend anchorConfig.
         when (request.position) {
@@ -91,9 +141,28 @@ internal class AnchorManager(private val channel: MethodChannel) {
             "close" -> view.controlStyle = AudienzzAnchoredBannerView.ControlStyle.CLOSE
         }
         request.collapsible?.let { view.collapsible = it }
+        request.collapsibleMaxPerSession?.let { view.collapsibleMaxPerSession = maxOf(0, it) }
+        request.collapsibleMinIntervalSeconds?.let {
+            view.collapsibleMinIntervalSeconds = maxOf(0, it)
+        }
+        request.closeDuration?.uppercase()?.let { raw ->
+            when (raw) {
+                "SESSION" -> view.closeDuration = AudienzzAnchoredBannerView.CloseDuration.SESSION
+                "PAGE" -> view.closeDuration = AudienzzAnchoredBannerView.CloseDuration.PAGE
+                else -> parseDurationSeconds(raw)?.let {
+                    view.closeDuration = AudienzzAnchoredBannerView.CloseDuration.TIMED
+                    view.closeDurationSeconds = it
+                }
+            }
+        }
+        // Flutter sends 0 when Dart drives the scroll trigger (native cannot see Flutter's scrolling).
+        request.showAfterScrollPoints?.let { view.showAfterScrollDp = maxOf(0.0, it).toFloat() }
+        request.showAfterSeconds?.let { view.showAfterSeconds = maxOf(0.0, it) }
         view.appearance = appearance(request.colors)
         // Must precede attach, which is where the ad joins the page.
         request.pageKey?.let { view.setScreen(it) }
+        // A native SDK without AudienzzAnchoredBannerView.setSlotTargeting ignores them.
+        FlutterSlotTargeting.apply(view, request.slotTargeting)
 
         view.adListener = object : AdListener() {
             override fun onAdLoaded() {
@@ -117,7 +186,15 @@ internal class AnchorManager(private val channel: MethodChannel) {
         view.onClose = { emit(id, "onClose") }
 
         anchors[id] = view
-        view.attach(activity)
+        if (container != null) {
+            val density = activity.resources.displayMetrics.density
+            view.onInsetChanged = { px ->
+                emit(id, "onInlineHeightChanged", mapOf("height" to px / density.toDouble()))
+            }
+            view.attachInline(container)
+        } else {
+            view.attach(activity)
+        }
     }
 
     private fun undock(id: Int) {
@@ -126,8 +203,13 @@ internal class AnchorManager(private val channel: MethodChannel) {
         view.onAdSizeChanged = null
         view.onCollapseChanged = null
         view.onClose = null
+        view.onInsetChanged = null
         view.detach()
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun readTargeting(raw: Any?): Map<String, List<String>> =
+        FlutterSlotTargeting.read((raw as? Map<*, *>)?.filterKeys { it is String } as? Map<String, Any?>)
 
     private fun appearance(colors: Map<*, *>?) = AudienzzAnchoredBannerView.Appearance().apply {
         fun color(key: String): AudienzzAnchoredBannerView.AnchorColor? {
@@ -151,5 +233,12 @@ internal class AnchorManager(private val channel: MethodChannel) {
     companion object {
         private const val TAG = "AudienzzAnchor"
         private const val ON_ANCHOR_EVENT = "onAnchorEvent"
+    }
+
+    /** `30m`, `24h`, `7d` -> seconds; null for anything else. */
+    private fun parseDurationSeconds(raw: String): Long? {
+        val n = raw.dropLast(1).trim().toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+        val unit = when (raw.last()) { 'M' -> 60.0; 'H' -> 3600.0; 'D' -> 86400.0; else -> return null }
+        return (n * unit).toLong()
     }
 }

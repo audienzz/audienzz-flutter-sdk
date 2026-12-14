@@ -699,11 +699,12 @@ final class AdInstanceManager {
   /// and [RemoteInterstitialAd] cannot be subclassed, so an app cannot put
   /// its own values here.
   ///
-  /// A missing or unknown format is sent as `banner`. Left to native, it
-  /// becomes banner + video, and that video impression (no player size,
-  /// VAST 2.0 only) took bids away from banner-only interstitials that
-  /// requested no video before 0.3.0. Video is opt-in per placement through
-  /// the ad config.
+  /// A missing or unknown format is sent as `banner`. Native versions up to
+  /// iOS 0.4.8 / Android 0.3.7 made it banner + video, and that video
+  /// impression (no player size, VAST 2.0 only) took bids away from
+  /// banner-only interstitials that requested no video before 0.3.0; newer
+  /// natives default to banner as well. Video is opt-in per placement
+  /// through the ad config.
   Map<String, Object> _backendCapabilities(InterstitialAd ad) {
     final prebid = ad is RemoteInterstitialAd
         ? AudienzzRemoteConfig.instance

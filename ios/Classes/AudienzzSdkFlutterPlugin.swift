@@ -9,7 +9,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
     private var manager: AdInstanceManager
     private var targetingWrapper: AudienzzTargetingWrapper
     private var previousDiagnosticsSink: ((String) -> Void)?
-    private let anchorManager: FAnchorManager
+    let anchorManager: FAnchorManager
 
     init(binaryMessenger: FlutterBinaryMessenger) {
         manager = AdInstanceManager(binaryMessenger: binaryMessenger)
@@ -81,6 +81,10 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
             viewFactory,
             withId: "audienzz_sdk_flutter/ad_widget"
         )
+        registrar.register(
+            FAnchorInlineViewFactory(manager: instance.anchorManager),
+            withId: "audienzz_sdk_flutter/anchor_inline"
+        )
 
         registrar.publish(instance)
         registrar.addMethodCallDelegate(instance, channel: channel)
@@ -142,6 +146,13 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                let id = args["anchorId"] as? NSNumber,
                let collapsed = args["collapsed"] as? Bool {
                 anchorManager.setCollapsed(id.intValue, collapsed: collapsed)
+            }
+            result(nil)
+
+        case "setAnchorSlotTargeting":
+            if let args = call.arguments as? [String: Any],
+               let id = args["anchorId"] as? NSNumber {
+                anchorManager.setSlotTargeting(id.intValue, args["slotTargeting"])
             }
             result(nil)
             

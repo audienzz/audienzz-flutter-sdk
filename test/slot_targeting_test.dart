@@ -71,7 +71,7 @@ void main() {
     });
   });
 
-  test('the app wins a key the ad config also sets', () {
+  test('the app and the ad config add up on a key both set', () {
     expect(
       SlotTargeting.merge(
         {
@@ -85,10 +85,28 @@ void main() {
         },
       ),
       {
-        'position': ['app'],
+        'position': ['config', 'app'],
         'zone': ['home'],
       },
     );
+  });
+
+  test('a value both set is sent once', () {
+    expect(
+      SlotTargeting.merge(
+        {
+          'position': ['wideboard_3'],
+        },
+        {
+          'position': ['top', 'wideboard_3'],
+        },
+      ),
+      {
+        'position': ['wideboard_3', 'top'],
+      },
+    );
+    expect(SlotTargeting.merge(null, {'k': ['v']}), {'k': ['v']});
+    expect(SlotTargeting.merge({'k': ['v']}, null), {'k': ['v']});
   });
 
   group('plugins', () {
@@ -133,7 +151,7 @@ void main() {
       });
       expect(args['slotTargeting'], {
         'position': ['wideboard_3'],
-        'zone': ['b'],
+        'zone': ['a', 'b'],
       });
     });
 
