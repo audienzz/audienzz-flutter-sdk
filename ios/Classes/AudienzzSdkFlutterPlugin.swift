@@ -290,6 +290,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 bannerAd.requestContext = AUAdRequestContext.forSlot(slot, pageKey: args["pageKey"] as? String)
             }
             bannerAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
+            bannerAd.sdkSlotTargeting = FSlotTargeting.read(args["sdkSlotTargeting"])
             manager.loadAd(ad: bannerAd)
             // Whether the native SDK keeps the ad across page returns; Dart rebuilds the view on a
             // return only when it does not.

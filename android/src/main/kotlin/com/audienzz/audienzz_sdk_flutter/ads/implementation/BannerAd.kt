@@ -122,6 +122,9 @@ class BannerAd(
     /** Per-ad key-values from Dart (`slotTargeting`); set before `load`. */
     var slotTargeting: Map<String, List<String>> = emptyMap()
 
+    /** The SDK's own key-values Dart works out for a remote banner (`au_bp`, `au_sm`). */
+    var sdkSlotTargeting: Map<String, List<String>> = emptyMap()
+
     private var adView: AdManagerAdView? = null
 
     /**
@@ -484,7 +487,7 @@ class BannerAd(
             // setAutoRefreshInterval expects seconds — divide by 1000.
             refreshTimeInterval?.let { setAutoRefreshInterval(it / 1000) }
             customImpOrtbConfig?.let { impOrtbConfig = it }
-            FlutterSlotTargeting.apply(this, slotTargeting)
+            FlutterSlotTargeting.apply(this, slotTargeting, sdk = sdkSlotTargeting)
         }
 
         currentAdView?.let { adView ->

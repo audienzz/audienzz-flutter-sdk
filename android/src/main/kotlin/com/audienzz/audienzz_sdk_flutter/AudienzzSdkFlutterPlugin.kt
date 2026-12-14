@@ -138,6 +138,8 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                     bannerAd.requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext.forSlot(it, call.argument<String>("pageKey"))
                 }
                 bannerAd.slotTargeting = FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("slotTargeting"))
+                bannerAd.sdkSlotTargeting =
+                    FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("sdkSlotTargeting"))
                 adInstanceManager?.trackAd(bannerAd, adId)
                 // Before load(): an eager banner requests as soon as it loads, so a pause
                 // installed afterwards would arrive after that first request.

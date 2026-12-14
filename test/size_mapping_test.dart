@@ -1,6 +1,7 @@
 import 'package:audienzz_sdk_flutter/audienzz_sdk_flutter.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/fit_filter.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/size_mapping.dart';
+import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/utils/size_fit_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -268,8 +269,28 @@ void main() {
       expect(names(ad.sizes.toList()), ['300x250']);
       expect(ad.prebidSizes, isNull);
       expect(ad.headerBidding, isFalse);
-      expect(ad.slotTargeting['au_sm'], ['0']);
-      expect(ad.slotTargeting['au_bp'], [SizeFitFilter.breakpointValue(space)]);
+      expect(ad.sdkSlotTargeting['au_sm'], ['0']);
+      expect(
+          ad.sdkSlotTargeting['au_bp'], [SizeFitFilter.breakpointValue(space)]);
+      expect(ad.slotTargeting.containsKey('au_bp'), isFalse,
+          reason: 'the SDK layer, not the app slot key-values');
+    });
+
+    test('the app and the ad config cannot set the SDK-owned keys', () {
+      expect(
+        SlotTargeting.merge(
+          {
+            'au_bp': ['1'],
+            'position': ['top'],
+          },
+          {
+            'au_sm': ['2'],
+          },
+        ),
+        {
+          'position': ['top'],
+        },
+      );
     });
   });
 }

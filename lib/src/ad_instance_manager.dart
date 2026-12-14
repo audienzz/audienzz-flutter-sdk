@@ -595,6 +595,9 @@ final class AdInstanceManager {
           // Absent unless set, so an older plugin is unchanged.
           if (ad.slotTargeting.isNotEmpty)
             'slotTargeting': SlotTargeting.normalize(ad.slotTargeting),
+          // au_bp / au_sm, for the native SDK's own layer. Absent unless set.
+          if (ad.sdkSlotTargeting.isNotEmpty)
+            'sdkSlotTargeting': ad.sdkSlotTargeting,
         },
       );
       // Plugins that predate the reply answer null: not kept.

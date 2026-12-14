@@ -1,5 +1,17 @@
 ## Unreleased
 
+- **Ad sizes per slot: `config.sizeMapping` and `config.fitFilter`** (remote banners).
+  - `sizeMapping` gives size lists per window width (and optionally height), so a tablet or
+    landscape layout can request 728x90, 800x250 or 970x250 while a phone requests 320x50 and
+    300x250.
+  - `fitFilter` keeps only the sizes that fit the window.
+  - Applied in Dart when the `RemoteBannerAd` is created. Flutter uses the window width as the slot
+    width; a new space (rotation) needs a new ad.
+  - When no size is left, nothing is requested and `onAdFailedToLoad` gets
+    `AdError(code: RemoteBannerAd.noFittingSizeErrorCode)` (1001).
+  - New SDK-owned key-values `au_bp` and `au_sm`. Values under these names from the app or the ad
+    config's `targeting` are dropped. They need to be created in GAM.
+  - Off unless the ad config has the blocks. See `docs/ad-sizes-per-slot.md`.
 - **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
   enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
   takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.

@@ -107,10 +107,8 @@ class RemoteAdConfigData {
 
   Map<String, dynamic> toJson() => {
         'adType': adType,
-        if (refreshTimeSeconds != null)
-          'refreshTimeSeconds': refreshTimeSeconds,
-        if (prefetchDistanceDp != null)
-          'prefetchDistanceDp': prefetchDistanceDp,
+        if (refreshTimeSeconds != null) 'refreshTimeSeconds': refreshTimeSeconds,
+        if (prefetchDistanceDp != null) 'prefetchDistanceDp': prefetchDistanceDp,
         if (lazyLoad != null) 'lazyLoad': lazyLoad,
         if (resizeToPrebidCreative != null)
           'resizeToPrebidCreative': resizeToPrebidCreative,

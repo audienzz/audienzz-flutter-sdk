@@ -10,6 +10,8 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
     private let adUnitId: String
     /// Per-ad key-values from Dart (`slotTargeting`); set before `load`.
     var slotTargeting: [String: [String]] = [:]
+    /// The SDK's own key-values Dart works out for a remote banner (`au_bp`, `au_sm`).
+    var sdkSlotTargeting: [String: [String]] = [:]
     private let auConfigId: String
     private let sizes: [FAdSize]
     /// Sizes for the Prebid ad unit when they differ from [sizes]; nil or empty means use [sizes].
@@ -396,7 +398,7 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         // False serves GAM-only: the banner never asks Prebid and reports no bid events. A remote
         // banner with no Prebid sizes turns it off. Must precede createAd, which starts the first load.
         auBannerView?.headerBiddingEnabled = headerBidding
-        FSlotTargeting.apply(slotTargeting, to: auBannerView)
+        FSlotTargeting.apply(slotTargeting, to: auBannerView, sdk: sdkSlotTargeting)
         // A Flutter banner lives in the single FlutterViewController, so the native page
         // coordinator cannot tell one route's ads from another's by host identity. Tag the view with
         // the route key reported to pageImpression so it matches by value instead — this is what

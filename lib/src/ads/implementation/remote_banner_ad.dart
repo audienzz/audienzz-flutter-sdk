@@ -36,9 +36,10 @@ final class RemoteBannerAd extends BannerAd {
     super.pageKey,
     super.startPublisherPaused,
     Map<String, List<String>>? slotTargeting,
-  }) : super(
+  })  : _sizeKeyValues = _getSizeKeyValues(configId),
+        super(
           slotTargeting: SlotTargeting.merge(
-            _getRemoteTargeting(configId),
+            _getConfig(configId)?.targeting,
             slotTargeting,
           ),
           // GAM gets the GAM slot's sizes and Prebid gets Prebid's, the split
@@ -79,9 +80,9 @@ final class RemoteBannerAd extends BannerAd {
     super.onAdSizeChanged,
     super.onAdRendered,
     super.pageKey,
-  }) : super(
-          slotTargeting:
-              SlotTargeting.merge(_getRemoteTargeting(configId), null),
+  })  : _sizeKeyValues = _getSizeKeyValues(configId),
+        super(
+          slotTargeting: SlotTargeting.merge(_getConfig(configId)?.targeting, null),
           sizes: _getSizes(configId),
           prebidSizes: _getPrebidSizes(configId),
           headerBidding: _getPrebidSizes(configId) != null,
@@ -108,6 +109,21 @@ final class RemoteBannerAd extends BannerAd {
 
   final String configId;
 
+  /// Error code passed to `onAdFailedToLoad` when the ad config's size
+  /// mapping or fit filter leaves no GAM size for this slot: nothing is
+  /// requested. Same code as the native SDKs (iOS
+  /// `AURemoteConfigBannerView.noFittingSizeErrorCode`, Android
+  /// `AudienzzRemoteBannerView.NO_FITTING_SIZE_ERROR_CODE`).
+  static const noFittingSizeErrorCode = 1001;
+
+  final Map<String, List<String>> _sizeKeyValues;
+
+  /// `au_bp` / `au_sm` for this slot (see [SizePlan.keyValues]). SDK-owned:
+  /// sent through the native SDK's own layer, never from the app or the ad
+  /// config's `targeting` (see [SlotTargeting.sdkOwnedKeys]).
+  @override
+  Map<String, List<String>> get sdkSlotTargeting => _sizeKeyValues;
+
   static RemoteAdConfiguration? _getConfig(String configId) {
     return AudienzzRemoteConfig.instance.remoteConfigFor(configId);
   }
@@ -130,21 +146,17 @@ final class RemoteBannerAd extends BannerAd {
   static Set<AdSize> _getSizes(String configId) =>
       _getPlan(configId).googleSizes.toSet();
 
-  /// The ad config's key-values, plus `au_bp` (the slot width, rounded down
-  /// to 10) when the fit filter or the size mapping is on, and `au_sm` (the
-  /// matched rule's `minWidthDp`) when a size-mapping rule matched.
-  static Map<String, List<String>>? _getRemoteTargeting(String configId) {
+  /// `au_bp` (the slot width, rounded down to 10) when the fit filter or the
+  /// size mapping is on, and `au_sm` (the matched rule's `minWidthDp`) when a
+  /// size-mapping rule matched.
+  static Map<String, List<String>> _getSizeKeyValues(String configId) {
     final config = _getConfig(configId);
-    final targeting = config?.targeting;
-    final space = FitSpace.current();
-    final extra = SizePlan.keyValues(
+    return SizePlan.keyValues(
       fitFilter: config?.config.fitFilter,
       sizeMapping: config?.config.sizeMapping,
       matchedRule: _getPlan(configId).matchedRule,
-      space: space,
+      space: FitSpace.current(),
     );
-    if (extra.isEmpty) return targeting;
-    return {...?targeting, ...extra};
   }
 
   /// Prebid sizes of the plan, largest first — the order the native remote
@@ -244,7 +256,10 @@ final class RemoteBannerAd extends BannerAd {
           '${FitSpace.current()} — not requesting');
       onAdFailedToLoad(
         this,
-        const AdError(code: -1, message: 'No configured ad size fits the slot'),
+        const AdError(
+          code: noFittingSizeErrorCode,
+          message: 'No configured ad size fits the slot',
+        ),
       );
       return;
     }
