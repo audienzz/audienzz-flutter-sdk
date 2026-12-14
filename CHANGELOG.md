@@ -1,5 +1,14 @@
 ## Unreleased
 
+- **iOS: no reload loop in fluid slots when a Prebid bid wins.** In a slot whose ad config sets
+  `gamConfig.includeFluid`, the iOS plugin resized Google's view to the Prebid creative size while
+  the native SDK keeps that view as wide as the slot. Each side undid the other after every load:
+  Google answered the size change with a new request of its own (same bid, no new auction; seen on
+  iPad ePaper as dozens of GAM and Xandr impressions per minute on a blank page), and on the
+  simulator the two size callbacks recursed until the app crashed. `resizeToPrebidCreative` no
+  longer applies to fluid slots; Google centers a fixed-size creative inside the fluid view, as in
+  the native SDK. Android was not affected (it resizes once per load).
+
 - **iOS: inline adaptive banners request their adaptive size.** With `adaptiveBannerConfig`
   enabled, the iOS plugin built the inline adaptive size but sent GAM only the fixed sizes: Google
   takes the request sizes from `validAdSizes` alone. The adaptive size is now sent first (e.g.
