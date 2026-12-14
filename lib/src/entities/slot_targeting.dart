@@ -23,13 +23,20 @@ abstract final class SlotTargeting {
     return result;
   }
 
-  /// The ad config's `targeting` with the app's keys on top (the app wins a
-  /// key both set).
+  /// The ad config's `targeting` and the app's key-values added up: a key
+  /// both set gets the values of both, each once, the ad config's first
+  /// (`{'position': ['wideboard_3']}` + `{'position': ['top']}` →
+  /// `{'position': ['wideboard_3', 'top']}`). Neither overrides the other.
   static Map<String, List<String>> merge(
     Map<String, List<String>>? fromConfig,
     Map<String, List<String>>? fromApp,
-  ) =>
-      {...normalize(fromConfig), ...normalize(fromApp)};
+  ) {
+    final result = normalize(fromConfig);
+    normalize(fromApp).forEach((key, values) {
+      result[key] = {...?result[key], ...values}.toList();
+    });
+    return result;
+  }
 
   /// The ad config's `targeting` object: each value a string or a list of
   /// strings. Anything else is dropped; a malformed field yields `null`, never

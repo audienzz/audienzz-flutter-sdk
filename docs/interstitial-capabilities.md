@@ -18,7 +18,7 @@ kind of placement* this is (`"interstitial"`); `format` says *which media* its a
   "prebidConfig": {
     "placementId": "wuobgeuc",
     "adSizes": ["320x480"],
-    "format": "bannerAndVideo",
+    "format": "banner",
     "apis": [3, 5, 6, 7]
   }
 }
@@ -26,7 +26,7 @@ kind of placement* this is (`"interstitial"`); `format` says *which media* its a
 
 | Field | Type | Values | When absent or invalid |
 |---|---|---|---|
-| `prebidConfig.format` | string | `banner`, `video`, `bannerAndVideo` (case-sensitive) | `bannerAndVideo` |
+| `prebidConfig.format` | string | `banner`, `video`, `bannerAndVideo` (case-sensitive) | `banner` |
 | `prebidConfig.apis` | array of integers | OpenRTB 2.x API framework ids; supported: `3` MRAID 1, `5` MRAID 2, `6` MRAID 3, `7` OMID 1 | `[3, 5, 6, 7]` |
 
 Both fields are optional. A placement with neither behaves exactly as if it had the defaults.
@@ -36,8 +36,9 @@ Both fields are optional. A placement with neither behaves exactly as if it had 
 Every SDK applies the same rules; the same test table pins them on each platform.
 
 - **`format`** must be exactly one of the three values. Anything else — a different case
-  (`"BANNER"`), an unsupported format (`"native"`), a number, a list, `null` — means
-  `bannerAndVideo`.
+  (`"BANNER"`), an unsupported format (`"native"`), a number, a list, `null` — means `banner`.
+  Banner is the default because the bid is rendered by a GAM display creative (Prebid Universal
+  Creative), which cannot play a video bid; video is opt-in per placement.
 - **`apis`** keeps, in backend order and without duplicates, only the supported ids. Unsupported
   frameworks are never advertised: VPAID 1/2 (`1`, `2`) and ORMMA (`4`) are dropped, as are
   unknown ids, strings, booleans and fractional numbers (`7.0` counts as `7`). If nothing usable
@@ -76,7 +77,7 @@ On every platform, an interstitial's `api` in `bannerParameters` / `videoParamet
 ignored. Their other settings are kept: sizes, minimum size percentages, video duration, bitrate,
 protocols, playback methods and the rest of an `impOrtbConfig`.
 
-A **hand-built** interstitial has no ad config, so it always requests `bannerAndVideo` with
+A **hand-built** interstitial has no ad config, so it always requests `banner` with
 `[3, 5, 6, 7]`. To choose a format per placement, use the remote-config interstitial and set it in
 the backend.
 
@@ -84,13 +85,16 @@ Banners, rewarded ads and the Rendering API are unchanged.
 
 ## Operating notes
 
-- A placement whose video demand cannot be rendered should be set to `"format": "banner"` in the
-  backend. Every interstitial now requests video by default; previously some requested banner
-  only (Android's remote interstitial, and apps that chose banner).
+- Interstitials request banner only unless the placement sets `"format": "video"` or
+  `"bannerAndVideo"` in the backend. Up to and including iOS 0.4.8 / Android 0.3.7 (and the
+  React Native versions built on them), a placement without a format requested banner + video;
+  with video in the impression Xandr bid no banner line item, and video bids left the
+  interstitial blank. For apps on those versions, set `"format": "banner"` explicitly.
 - Flutter sends `banner` when the ad config has no format (or an unknown one), for hand-built and
-  remote interstitials alike, so the native banner + video default does not apply there. Video is
-  opt-in per placement with `video` / `bannerAndVideo`. A Flutter interstitial with sizes also
-  leaves out the minimum size percentages, which made Prebid Server replace those sizes.
+  remote interstitials alike, so it requested banner only even on native versions whose own
+  default was banner + video. Video is opt-in per placement with `video` / `bannerAndVideo`. A
+  Flutter interstitial with sizes also leaves out the minimum size percentages, which made Prebid
+  Server replace those sizes.
 - Bridges: Flutter's remote interstitials read the ad config in Dart and hand the raw values to the
   native SDK through a bridge-only entry point (`@_spi(AudienzzBridge)` on iOS,
   `@AudienzzBridgeApi` on Android); the native SDK validates them. React Native's remote

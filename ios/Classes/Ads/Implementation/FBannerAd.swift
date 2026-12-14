@@ -306,7 +306,14 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         keepsAdAcrossPages: Bool = false,
         galleryMode: Bool = false
     ) {
-        self.resizeToPrebidCreative = resizeToPrebidCreative
+        // Not in a fluid slot. Its Google view spans the slot and the SDK reports the slot's width
+        // with the creative's height, so a resize to the Prebid size never matches what comes back:
+        // every resize made Google announce a size change, which resized again (stack overflow),
+        // and the SDK's full-width layout after it changed Google's size again, which Google
+        // answers with a request of its own (one Prebid bid served dozens of times, a blank tile).
+        // Google already centers a fixed creative inside the fluid view; the native SDK does not
+        // resize fluid slots either.
+        self.resizeToPrebidCreative = resizeToPrebidCreative && !includeFluid
         self.includeFluid = includeFluid
         self.keepsAdAcrossPages = keepsAdAcrossPages
         self.galleryMode = galleryMode

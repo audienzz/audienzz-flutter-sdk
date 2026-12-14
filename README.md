@@ -663,20 +663,48 @@ room for it:
 
 It follows its page (the surrounding `AudienzzPage`, else `pageKey`, else the page reported last):
 reporting another page removes it, coming back docks it again with a fresh ad, and removing the
-widget removes it. Nothing shows until the ad has loaded, and nothing when the first request comes
-back empty.
+widget removes it. Nothing shows until the ad has loaded (no bar, tab or inset), and nothing when
+the first request comes back empty.
 
 | Property | Default | |
 |---|---|---|
 | `position` | backend, else `AnchorPosition.bottom` | screen edge |
 | `controlStyle` | backend, else `AnchorControlStyle.collapse` | `none`, `collapse` (tab that collapses / expands the ad), `close` (× that removes it for the app session) |
 | `collapsible` | backend, else `false` | asks Google for a collapsible banner (Google demand only; Google draws its own button, so the collapse tab is hidden) |
+| `collapsibleMaxPerSession` | backend, else `0` (no cap) | at most this many expanded collapsible ads per ad config and app session; after that the anchor loads as a normal anchor. Only a collapsible ad that filled counts; counted in memory only, so it starts over with each app launch |
+| `collapsibleMinIntervalSeconds` | backend, else `0` (none) | minimum seconds between two expanded collapsible ads; until then the anchor loads as a normal anchor |
 | `colors` | backend, else system colors | `AnchorColors(background:, hairline:, tab:, icon:)`, each `AnchorColor(light: '#RRGGBB', dark: '#RRGGBB')` |
+| `slotTargeting` | the ad config's `targeting` | key-values for this anchor, as in [Per-slot key-values](#per-slot-key-values); a change applies from the next auction without docking again |
 
 Settings the app leaves `null` come from the ad config's backend `anchorConfig`. Collapse or expand
 from code with an `AudienzzAnchorController` (`controller.setCollapsed(true)`); `onCollapseChanged`,
 `onClose` and `onAdSizeChanged` sit next to the usual `onAdLoaded` / `onAdFailedToLoad` /
 `onAdClicked` / `onAdImpression` callbacks.
+
+- **Inline**: `inline: true` puts the anchor where the widget is instead of docking it to the
+  screen edge, full width, e.g. above your own bottom navigation bar. It then takes space in your
+  layout: 0 until the first ad (1 logical pixel on Android, where a platform view needs a size),
+  then the ad plus the tab (`onInlineHeightChanged` reports it). The safe area is not touched.
+
+  ```dart
+  Scaffold(
+    bottomNavigationBar: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const AudienzzAnchorBanner(adConfigId: '123', inline: true),
+        MyTabBar(),
+      ],
+    ),
+    body: ArticleBody(),
+  )
+  ```
+
+- **Close duration and show triggers**: `closeDuration` (`'session'`, `'page'` or `'30m'`/`'24h'`/`'7d'`,
+  how long a × close lasts), `showAfterSeconds` and `showAfterScrollPoints` (dock only after a delay or
+  after the reader scrolled that far, whichever comes first); `null` = backend `anchorConfig`. The native
+  SDK cannot see Flutter's scrolling, so the widget watches `scrollController` (else the nearest
+  enclosing `Scrollable`) and docks the native anchor once the distance is reached; with neither it
+  docks at once.
 
 ## Gallery ads (ePaper, `PageView`)
 
@@ -847,7 +875,7 @@ Per-slot key-values
 -------------------
 Key-values for **one** ad (e.g. the third wideboard on the home page) go on the ad itself, as
 `slotTargeting` on `AudienzzBanner`, `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`,
-`InterstitialAd` and `RewardedAd`:
+`InterstitialAd`, `RewardedAd` and `AudienzzAnchorBanner`:
 
 ```dart
 AudienzzBanner(
@@ -859,8 +887,10 @@ AudienzzBanner(
 
 They are sent with every auction to GAM and Prebid next to the global ones (a slot key overrides a
 global key of the same name for that ad), and read when the ad is loaded. Remote ads also take
-key-values from their ad config's `targeting` object (gallery ads included); a key set in the app
-wins. Needs native SDKs with per-slot key-values (not yet released); older ones ignore it. See
+key-values from their ad config's `targeting` object (gallery ads included). The two add up: a key
+set in both is sent with the values of both (`position: wideboard_3` from the ad config plus
+`'position': ['top']` in the app sends both values), so the app cannot replace an ad
+config value. Needs native SDKs with per-slot key-values (not yet released); older ones ignore it. See
 `docs/ad-request-targeting.md`.
 
 Global OpenRTB config
@@ -1013,6 +1043,31 @@ that runs after its children: rendering, layout, theme changes and rebuilds are 
 events, and a report that lands after a child has been constructed binds that child to the previous
 page permanently.
 
+**Inside an `AudienzzPage`**, a low-level ad cannot find its page by itself: it is a Dart object, not
+a widget. The page reports itself after its first frame, so an ad created in `initState` would still
+be stamped with the previous page and released when its own page is reported. Read the page from
+the scope instead, and create the ad once that page is active:
+
+```dart
+@override
+void didChangeDependencies() {
+  super.didChangeDependencies();
+  final scope = AudienzzPageScope.maybeOf(context);
+  if (_ad == null && scope != null && scope.isActive) {
+    _ad = RemoteBannerAd(
+      configId: 'YOUR_CONFIG_ID',
+      pageKey: scope.page.id, // this page, not the one reported last
+      onAdLoaded: (ad) {},
+      onAdFailedToLoad: (ad, error) {},
+    )..load();
+  }
+}
+```
+
+`AudienzzBanner` and `AudienzzAnchorBanner` do this for you. `RemoteBannerAdExample` in the
+example app shows the full pattern, including a bare route without `AudienzzPage` (there it creates
+the ad one frame later, after `AudienzzNavigatorObserver` has reported the route).
+
 Notes:
 - `pageImpression(name:)` uses the name as the page identity. Two routes that share a name are the
   same page to the coordinator; use `activatePage` with a handle when that matters.
@@ -1086,7 +1141,7 @@ await AudienzzSdkFlutter.instance.setBlankOnScreenReload(true);
 
 ## InterstitialAd (extends AdWithoutView)
 
-An interstitial's formats and API frameworks are not arguments: they are backend-controlled (`prebidConfig.format` / `prebidConfig.apis`). A `RemoteInterstitialAd` uses its ad config's values; a hand-built `InterstitialAd` requests banner + video with MRAID 1/2/3 + OMID 1. See [docs/interstitial-capabilities.md](docs/interstitial-capabilities.md).
+An interstitial's formats and API frameworks are not arguments: they are backend-controlled (`prebidConfig.format` / `prebidConfig.apis`). A `RemoteInterstitialAd` uses its ad config's values; a hand-built `InterstitialAd`, like an ad config without a format, requests banner only with MRAID 1/2/3 + OMID 1. See [docs/interstitial-capabilities.md](docs/interstitial-capabilities.md).
 
 | Property/Method     | Type                                               | Description                                                   |
 |---------------------|----------------------------------------------------|---------------------------------------------------------------|

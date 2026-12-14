@@ -1,5 +1,19 @@
 ## Unreleased
 
+- **iOS: no reload loop in fluid slots when a Prebid bid wins.** In a slot whose ad config sets
+  `gamConfig.includeFluid`, the iOS plugin resized Google's view to the Prebid creative size while
+  the native SDK keeps that view as wide as the slot. Each side undid the other after every load:
+  Google answered the size change with a new request of its own (same bid, no new auction; seen on
+  iPad ePaper as dozens of GAM and Xandr impressions per minute on a blank page), and on the
+  simulator the two size callbacks recursed until the app crashed. `resizeToPrebidCreative` no
+  longer applies to fluid slots; Google centers a fixed-size creative inside the fluid view, as in
+  the native SDK. Android was not affected (it resizes once per load).
+- **Anchor: inline mode, hidden until the first ad.** `AudienzzAnchorBanner(inline: true)` puts
+  the anchor where the widget is, full width, e.g. above the app's own bottom navigation, instead of
+  docking it to the screen edge: it takes space in the layout (0 until the first ad, then ad plus
+  tab; 1 logical pixel on Android, which needs a size to create the platform view) and reports its
+  height through `onInlineHeightChanged`. Both modes show nothing (no bar, tab or inset) until the
+  first ad. Needs the native SDKs with `attachInline`.
 - **Behaviour change: `prefetchDistanceDp: null` (or absent) now means no prefetch** for
   `RemoteBannerAd` and `AudienzzBanner`: the first request starts when the slot enters the
   viewport. It used to mean a hidden 200 dp/pt. Same rule as the native SDKs' next release. Ad
@@ -15,6 +29,15 @@
   anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
   Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
   SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
+- **Anchor close duration and show triggers.** `AudienzzAnchorBanner` `closeDuration` (`'session'`,
+  `'page'`, or `'30m'` / `'24h'` / `'7d'`, kept across app restarts), `showAfterSeconds` and
+  `showAfterScrollPoints` (whichever comes first). The native SDKs cannot see Flutter's scrolling,
+  so the widget watches `scrollController`, else the nearest enclosing `Scrollable`, and docks the
+  native anchor once the distance is reached. `null` = backend `anchorConfig`.
+- **Anchor ads: frequency cap for the collapsible overlay.** `AudienzzAnchorBanner`
+  `collapsibleMaxPerSession` (expanded collapsible ads per ad config and app session) and
+  `collapsibleMinIntervalSeconds` (time between two of them); a capped load is a normal anchor.
+  `null` = backend `anchorConfig`, `0` = no cap. Needs the native SDKs with the cap.
 - **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
   above the app's content, like a tab bar. It takes no space in the layout; while its page is the
   current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,
@@ -28,10 +51,16 @@
   `registerAdConfigs` and the native anchor: iOS SDK > 0.4.8 and Android SDK > 0.3.7 (
   merged as audienzz/audienzz-ios-sdk#73 and audienzz/audienzz-android-sdk#34, not released yet).
 - **Per-slot key-values.** `slotTargeting` (`Map<String, List<String>>`) on `AudienzzBanner`,
-  `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`, `InterstitialAd` and `RewardedAd`, merged
-  over the ad config's new `targeting` object for remote and gallery ads. Sent to the plugins as
+  `RemoteBannerAd`, `RemoteInterstitialAd`, `BannerAd`, `InterstitialAd` and `RewardedAd`, added to
+  the ad config's new `targeting` object for remote and gallery ads (a key set in both sends the
+  values of both; the app does not replace the ad config's). Sent to the plugins as
   `slotTargeting` and applied to the native ad before its first auction (GAM and Prebid). Takes
   effect with native SDKs that support per-slot key-values; older ones ignore it.
+- **`AudienzzAnchorBanner.slotTargeting`.** Per-slot key-values for an anchor, sent with
+  `attachAnchor`; a change while docked goes to the plugins as `setAnchorSlotTargeting` and applies
+  from the next auction without docking again. The anchor's ad config `targeting` stays. On Android
+  it needs `AudienzzAnchoredBannerView.setSlotTargeting` (Android SDK > 0.3.7, not merged yet);
+  older ones ignore it.
 
 ## 0.3.5
 
