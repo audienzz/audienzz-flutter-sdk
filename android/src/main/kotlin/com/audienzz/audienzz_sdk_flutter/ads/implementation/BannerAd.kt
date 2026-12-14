@@ -119,6 +119,9 @@ class BannerAd(
         get() = adView?.adSizes?.toList().orEmpty()
     var requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext()
 
+    /** This ad replaces one its slot cleared (Dart `clearDistanceDp`); set before [load]. */
+    var continuesSlot = false
+
     /** Per-ad key-values from Dart (`slotTargeting`); set before `load`. */
     var slotTargeting: Map<String, List<String>> = emptyMap()
 
@@ -496,6 +499,9 @@ class BannerAd(
             // route key reported to pageImpression so it matches by value instead — this is what
             // makes page-scoped release/recreate work for Flutter at all.
             handler.setScreen(pageKey)
+            // Before the first auction: it is reported as a reload of the slot, whose au_slot and
+            // hb_refresh_count continue through the shared request context.
+            if (continuesSlot) handler.markContinuesSlot()
             // Before handler.load(), which is where the ad joins its page.
             if (keepsAdAcrossPages) {
                 handler.keepsAdAcrossPages = true
@@ -575,6 +581,15 @@ class BannerAd(
 
     fun setViewportVisible(visible: Boolean) {
         if (visible) adViewHandler?.resumeSmartRefresh() else adViewHandler?.pauseSmartRefresh()
+    }
+
+    /**
+     * The slot came back (Dart refresh on return): a refresh now if the creative is at least
+     * [minSeconds] old and nothing else owns the slot. Dart decided it is back, so it may start
+     * off screen; Dart waits for the screen itself when the return distance is 0.
+     */
+    fun refreshOnReturn(minSeconds: Int) {
+        adViewHandler?.refreshOnReturn(minAgeMillis = minSeconds * 1000L)
     }
 
     /// Force a fresh auction now, ignoring the stale-aware refresh timing — used

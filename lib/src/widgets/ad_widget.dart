@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
 import 'package:audienzz_sdk_flutter/src/ads/base/ad_with_view.dart';
@@ -311,6 +312,18 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
     final shouldBeActive =
         _appResumed && routeIsCurrent && onScreen && !covered && !obscured;
 
+    // Distance-driven slots (clear distance, refresh on return) only: every
+    // poll, not only on a visibility transition — a distance changes while
+    // the verdict stays `hidden`.
+    final distanceListener = adInstanceManager.slotDistanceListenerFor(banner);
+    if (distanceListener != null) {
+      final distance =
+          renderBox != null && renderBox.hasSize && !renderBox.size.isEmpty
+              ? _distanceToVisibleArea(renderBox)
+              : null;
+      distanceListener(distance, eligible: shouldBeActive);
+    }
+
     if (_lastReportedVisible == shouldBeActive) {
       return;
     }
@@ -367,6 +380,42 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
     final bottomWithinHalf =
         bottomOffscreen <= adRect.height * _maxBottomOffscreenFraction;
     return topFullyOnScreen && bottomWithinHalf;
+  }
+
+  /// The ad's distance to the area it can be seen in, in logical pixels: the
+  /// screen intersected with every clipping ancestor (a scroll view's
+  /// viewport), measured on both axes and taking the larger gap. Negative while
+  /// the ad overlaps that area. `null` when an ancestor does not paint the ad
+  /// (`Offstage`, a kept-alive list item) or the area is empty: no
+  /// information, rather than "far away" — a hidden slot was not scrolled
+  /// away. Same measure as the native SDKs' slot distance.
+  double? _distanceToVisibleArea(RenderBox box) {
+    var area = Offset.zero & _screenSize;
+    RenderObject node = box;
+    var parent = node.parent;
+    while (parent != null) {
+      if (!parent.paintsChild(node)) {
+        return null;
+      }
+      final clip = parent.describeApproximatePaintClip(node);
+      if (clip != null) {
+        area = area.intersect(
+          MatrixUtils.transformRect(parent.getTransformTo(null), clip),
+        );
+      }
+      node = parent;
+      parent = node.parent;
+    }
+    if (area.width <= 0 || area.height <= 0) {
+      return null;
+    }
+    final ad = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    final dx = math.max(area.left - ad.right, ad.left - area.right);
+    final dy = math.max(area.top - ad.bottom, ad.top - area.bottom);
+    return math.max(dx, dy);
   }
 
   /// The ad's rect in global coordinates after every ancestor clip has been
@@ -621,8 +670,7 @@ final class _AdWidgetState extends State<AdWidget> with WidgetsBindingObserver {
           // doesn't change frame-to-frame, so skipping the fence sync has no
           // visible effect. The Stack spinner overlay works correctly because
           // TLHC allows Flutter to render above the texture layer.
-          final platformViewService =
-              PlatformViewsService.initAndroidView(
+          final platformViewService = PlatformViewsService.initAndroidView(
             id: params.id,
             viewType: Constants.nativeViewName,
             layoutDirection: TextDirection.ltr,
