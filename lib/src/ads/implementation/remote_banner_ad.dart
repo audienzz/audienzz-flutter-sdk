@@ -63,6 +63,11 @@ final class RemoteBannerAd extends BannerAd {
           resizeToPrebidCreative:
               _getConfig(configId)?.config.resizeToPrebidCreative ?? true,
           includeFluid: _getConfig(configId)?.gamConfig.includeFluid ?? false,
+          // Backend-only and off unless the ad config turns it on, so it can
+          // be compared against today's loading per placement.
+          scrollAwareLoading:
+              _getConfig(configId)?.config.scrollAwareLoading ?? false,
+          scrollMinDwellMs: _getScrollMinDwellMs(configId),
           // Always enable smart refresh for remote-config banners: count refresh time only
           // while eligible, pausing off-screen and resuming the remainder on return.
           smartRefresh: true,
@@ -209,6 +214,11 @@ final class RemoteBannerAd extends BannerAd {
   /// `prefetchMarginDp` on Android and `prefetchMarginPoints` on iOS.
   static int _getPrefetchMargin(String configId) {
     return _getConfig(configId)?.config.prefetchDistanceDp ?? 0;
+  }
+
+  static int _getScrollMinDwellMs(String configId) {
+    final ms = _getConfig(configId)?.config.scrollMinDwellMs;
+    return ms != null && ms > 0 ? ms : 1000;
   }
 
   static bool _getIsAdaptive(String configId) {

@@ -4,6 +4,7 @@ import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
 import 'package:audienzz_sdk_flutter/src/audienzz_sdk_flutter.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page_handle.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page_registry.dart';
+import 'package:audienzz_sdk_flutter/src/widgets/parked_banners.dart';
 import 'package:flutter/widgets.dart';
 
 /// What a managed banner needs to know about the page it is on.
@@ -212,6 +213,9 @@ class _AudienzzPageState extends State<AudienzzPage> {
     // counts as a new visit.
     _unbindFromRoute();
     AudienzzPageRegistry.instance.forgetManagedActivation(_page);
+    // Ads parked by recycled slots belong to this visit; a return is a new
+    // visit with fresh ads.
+    ParkedBanners.instance.releasePage(_page.id);
     if (!_isActive) {
       return;
     }
@@ -299,6 +303,8 @@ class _AudienzzPageState extends State<AudienzzPage> {
 
   @override
   void dispose() {
+    // After the page's banners: they are disposed first and may have parked.
+    ParkedBanners.instance.releasePage(_page.id);
     _unbindFromRoute();
     _releaseRouteIdentity();
     AudienzzPageRegistry.instance.forgetManagedActivation(_page);
