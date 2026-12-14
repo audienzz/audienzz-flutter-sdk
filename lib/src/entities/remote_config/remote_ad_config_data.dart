@@ -1,3 +1,6 @@
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/fit_filter.dart';
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/size_mapping.dart';
+
 class RemoteAdConfigData {
   const RemoteAdConfigData({
     required this.adType,
@@ -9,6 +12,8 @@ class RemoteAdConfigData {
     this.stickyTopOffset,
     this.preloadDistancePages,
     this.refreshOnBack = false,
+    this.fitFilter,
+    this.sizeMapping,
     this.clearDistanceDp,
     this.refreshOnReturnMinSeconds,
     this.refreshOnReturnDistanceDp,
@@ -31,6 +36,8 @@ class RemoteAdConfigData {
       preloadDistancePages: _nonNegativeInt(json['preloadDistancePages']),
       // Only a JSON boolean `true` turns it on.
       refreshOnBack: json['refreshOnBack'] == true,
+      fitFilter: FitFilter.fromJson(json['fitFilter']),
+      sizeMapping: SizeMapping.fromJson(json['sizeMapping']),
       // Lenient like preloadDistancePages: anything but a non-negative whole
       // number is off, as in the native SDKs.
       clearDistanceDp: _nonNegativeInt(json['clearDistanceDp']),
@@ -82,6 +89,15 @@ class RemoteAdConfigData {
   /// the ad across leaving and returning.
   final bool refreshOnBack;
 
+  /// Fit filter: request only the sizes that fit the slot. `null` (off, all
+  /// configured sizes) when absent or not an object.
+  final FitFilter? fitFilter;
+
+  /// Size mapping: per slot width (and window height) the sizes that replace
+  /// the top-level lists, before the fit filter. `null` (off) when absent,
+  /// empty or without a valid rule.
+  final SizeMapping? sizeMapping;
+
   /// `AudienzzBanner`: farther than this (dp/pt) from the visible area, the
   /// slot's ad is destroyed and the slot keeps its height; back within the
   /// prefetch distance, a new auction runs in the same slot. `null` (absent,
@@ -131,6 +147,8 @@ class RemoteAdConfigData {
         if (preloadDistancePages != null)
           'preloadDistancePages': preloadDistancePages,
         if (refreshOnBack) 'refreshOnBack': true,
+        if (fitFilter != null) 'fitFilter': fitFilter!.toJson(),
+        if (sizeMapping != null) 'sizeMapping': sizeMapping!.toJson(),
         if (clearDistanceDp != null) 'clearDistanceDp': clearDistanceDp,
         if (refreshOnReturnMinSeconds != null)
           'refreshOnReturnMinSeconds': refreshOnReturnMinSeconds,

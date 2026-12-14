@@ -623,6 +623,12 @@ AudienzzBanner(
   fixed sizes. A fluid ad spans the slot's width and is as tall as its creative; that height arrives
   through `onAdSizeChanged` like any delivered size, so give the slot a width (`AudienzzBanner`
   already spans it) and keep `sizeToCreative` on, or size your wrapper from the callback.
+- **Sizes per slot** (`config.sizeMapping`, `config.fitFilter` in the ad config): size lists per
+  slot width and window height, and only sizes that fit the window. Flutter measures the **window**,
+  not the slot, when the `RemoteBannerAd` is created. A new space (rotation) needs a new ad. When no
+  size is left, nothing is requested and `onAdFailedToLoad` gets
+  `AdError(code: RemoteBannerAd.noFittingSizeErrorCode)` (1001); collapse the slot then. See
+  [docs/ad-sizes-per-slot.md](docs/ad-sizes-per-slot.md).
 
 To verify sizing, call `AudienzzSdkFlutter.instance.setDiagnosticsEnabled(true)`. Every banner
 (`AudienzzBanner` or `RemoteBannerAd`) logs `AUDZ banner size adId=… unit=… size=320x50

@@ -143,6 +143,8 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                     bannerAd.requestContext = org.audienzz.mobile.targeting.AudienzzAdRequestContext.forSlot(it, call.argument<String>("pageKey"))
                 }
                 bannerAd.slotTargeting = FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("slotTargeting"))
+                bannerAd.sdkSlotTargeting =
+                    FlutterSlotTargeting.read(call.argument<Map<String, Any?>>("sdkSlotTargeting"))
                 // A cleared slot's new ad (clearDistanceDp): its first auction is a reload.
                 bannerAd.continuesSlot = call.argument<Boolean>("continuesSlot") == true
                 adInstanceManager?.trackAd(bannerAd, adId)

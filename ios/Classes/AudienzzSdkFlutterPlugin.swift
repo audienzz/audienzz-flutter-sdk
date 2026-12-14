@@ -294,6 +294,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 bannerAd.requestContext = AUAdRequestContext.forSlot(slot, pageKey: args["pageKey"] as? String)
             }
             bannerAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
+            bannerAd.sdkSlotTargeting = FSlotTargeting.read(args["sdkSlotTargeting"])
             // A cleared slot's new ad (clearDistanceDp): its first auction is a reload.
             bannerAd.continuesSlot = args["continuesSlot"] as? Bool == true
             manager.loadAd(ad: bannerAd)

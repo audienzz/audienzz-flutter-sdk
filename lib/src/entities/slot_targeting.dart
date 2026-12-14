@@ -7,10 +7,17 @@
 /// key-values, e.g. `department=accueil,position=wideboard_3`. Needs a native
 /// SDK with per-slot key-values; an older one ignores them.
 abstract final class SlotTargeting {
-  /// Every value a list, blank keys and values dropped.
+  /// Keys only the SDK sets on a slot: `au_bp` (slot width, rounded down to
+  /// 10) and `au_sm` (the matched size-mapping rule). Dropped from the app's
+  /// and the ad config's key-values; the SDK sends its own values separately.
+  static const sdkOwnedKeys = {'au_bp', 'au_sm'};
+
+  /// Every value a list, blank keys and values dropped, and SDK-owned keys
+  /// ([sdkOwnedKeys]) too.
   static Map<String, List<String>> normalize(Map<String, List<String>>? raw) {
     final result = <String, List<String>>{};
     raw?.forEach((key, values) {
+      if (sdkOwnedKeys.contains(key.trim())) return;
       final cleaned = values
           .map((v) => v.trim())
           .where((v) => v.isNotEmpty)
