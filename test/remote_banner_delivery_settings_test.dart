@@ -70,8 +70,8 @@ void main() {
       );
       expect(
         ad.prefetchMargin,
-        0,
-        reason: 'no prefetchDistanceDp means no prefetch, as in the natives',
+        200,
+        reason: 'no prefetchDistanceDp means 200, as in the natives',
       );
       expect(
         ad.refreshTimeInterval,

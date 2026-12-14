@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:audienzz_sdk_flutter/src/ads/implementation/banner_ad.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_config_data.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_configuration.dart';
 import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
@@ -82,7 +83,8 @@ final class RemoteBannerAd extends BannerAd {
     super.pageKey,
   })  : _sizeKeyValues = _getSizeKeyValues(configId),
         super(
-          slotTargeting: SlotTargeting.merge(_getConfig(configId)?.targeting, null),
+          slotTargeting:
+              SlotTargeting.merge(_getConfig(configId)?.targeting, null),
           sizes: _getSizes(configId),
           prebidSizes: _getPrebidSizes(configId),
           headerBidding: _getPrebidSizes(configId) != null,
@@ -203,12 +205,13 @@ final class RemoteBannerAd extends BannerAd {
     return seconds * 1000;
   }
 
-  /// The ad config's `prefetchDistanceDp`. Absent or `null` means **no
-  /// prefetch**: the first request starts when the slot enters the viewport,
-  /// as in the native SDKs (it used to mean a hidden 200). Maps to
-  /// `prefetchMarginDp` on Android and `prefetchMarginPoints` on iOS.
+  /// The ad config's `prefetchDistanceDp`. Absent or `null` means 200, as in
+  /// the native SDKs; `0` means no prefetch (the first request starts when the
+  /// slot enters the viewport). Maps to `prefetchMarginDp` on Android and
+  /// `prefetchMarginPoints` on iOS.
   static int _getPrefetchMargin(String configId) {
-    return _getConfig(configId)?.config.prefetchDistanceDp ?? 0;
+    return _getConfig(configId)?.config.prefetchDistanceDp ??
+        RemoteAdConfigData.defaultPrefetchDistanceDp;
   }
 
   static bool _getIsAdaptive(String configId) {
