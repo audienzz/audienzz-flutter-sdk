@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:audienzz_sdk_flutter/src/entities/ad_size.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/fit_filter.dart';
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/size_mapping.dart';
+import 'package:audienzz_sdk_flutter/src/utils/ad_size_mapper.dart';
 
 /// The space a slot has, in logical pixels (dp/pt).
 class FitSpace {
@@ -69,4 +71,61 @@ class SizeFitFilter {
   /// The `au_bp` key-value: the slot width rounded down to 10.
   static String breakpointValue(FitSpace space) =>
       ((space.width ~/ 10) * 10).toString();
+}
+
+/// The sizes a remote banner requests: the size-mapping rule for the space
+/// (if any) replaces the top-level lists, then the fit filter runs on them.
+/// Same order as the native SDKs.
+class SizePlan {
+  const SizePlan({
+    required this.googleSizes,
+    required this.prebidSizes,
+    this.matchedRule,
+  });
+
+  /// GAM sizes, in configured order. Empty: no request.
+  final List<AdSize> googleSizes;
+
+  /// Prebid sizes, in configured order (unsorted). Empty: GAM only.
+  final List<AdSize> prebidSizes;
+
+  /// The size-mapping rule that matched, or `null`.
+  final SizeMappingRule? matchedRule;
+
+  static SizePlan resolve({
+    required List<String> googleAdSizes,
+    required List<String> prebidAdSizes,
+    SizeMapping? sizeMapping,
+    FitFilter? fitFilter,
+    required FitSpace space,
+  }) {
+    // Nothing measured: no rule can be chosen reliably; top-level lists.
+    final rule = space.width > 0
+        ? sizeMapping?.match(space.width, space.viewportHeight)
+        : null;
+    final google = rule?.googleAdSizes ?? googleAdSizes;
+    final prebid = rule?.prebidAdSizes ?? prebidAdSizes;
+    return SizePlan(
+      googleSizes:
+          SizeFitFilter.filter(AdSizeMapper.map(google), fitFilter, space),
+      prebidSizes:
+          SizeFitFilter.filter(AdSizeMapper.map(prebid), fitFilter, space),
+      matchedRule: rule,
+    );
+  }
+
+  /// Remote key-values for the plan: `au_bp` (slot width rounded down to 10)
+  /// when the fit filter or the size mapping is on and the width was
+  /// measured; `au_sm` (the matched rule's `minWidthDp`) when a rule matched.
+  static Map<String, List<String>> keyValues({
+    required FitFilter? fitFilter,
+    required SizeMapping? sizeMapping,
+    required SizeMappingRule? matchedRule,
+    required FitSpace space,
+  }) =>
+      {
+        if ((fitFilter != null || sizeMapping != null) && space.width > 0)
+          'au_bp': [SizeFitFilter.breakpointValue(space)],
+        if (matchedRule != null) 'au_sm': ['${matchedRule.minWidthDp}'],
+      };
 }

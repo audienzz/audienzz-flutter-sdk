@@ -1,4 +1,5 @@
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/fit_filter.dart';
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/size_mapping.dart';
 
 class RemoteAdConfigData {
   const RemoteAdConfigData({
@@ -12,6 +13,7 @@ class RemoteAdConfigData {
     this.preloadDistancePages,
     this.refreshOnBack = false,
     this.fitFilter,
+    this.sizeMapping,
   });
 
   factory RemoteAdConfigData.fromJson(Map<String, dynamic> json) {
@@ -32,6 +34,7 @@ class RemoteAdConfigData {
       // Only a JSON boolean `true` turns it on.
       refreshOnBack: json['refreshOnBack'] == true,
       fitFilter: FitFilter.fromJson(json['fitFilter']),
+      sizeMapping: SizeMapping.fromJson(json['sizeMapping']),
     );
   }
 
@@ -79,6 +82,11 @@ class RemoteAdConfigData {
   /// configured sizes) when absent or not an object.
   final FitFilter? fitFilter;
 
+  /// Size mapping: per slot width (and window height) the sizes that replace
+  /// the top-level lists, before the fit filter. `null` (off) when absent,
+  /// empty or without a valid rule.
+  final SizeMapping? sizeMapping;
+
   /// Same bounds as the native SDKs (a 32-bit Int): a larger number, or a
   /// non-finite one (`1e309` decodes to infinity), is treated as absent.
   static const _maxInt32 = 2147483647;
@@ -99,8 +107,10 @@ class RemoteAdConfigData {
 
   Map<String, dynamic> toJson() => {
         'adType': adType,
-        if (refreshTimeSeconds != null) 'refreshTimeSeconds': refreshTimeSeconds,
-        if (prefetchDistanceDp != null) 'prefetchDistanceDp': prefetchDistanceDp,
+        if (refreshTimeSeconds != null)
+          'refreshTimeSeconds': refreshTimeSeconds,
+        if (prefetchDistanceDp != null)
+          'prefetchDistanceDp': prefetchDistanceDp,
         if (lazyLoad != null) 'lazyLoad': lazyLoad,
         if (resizeToPrebidCreative != null)
           'resizeToPrebidCreative': resizeToPrebidCreative,
@@ -110,5 +120,6 @@ class RemoteAdConfigData {
           'preloadDistancePages': preloadDistancePages,
         if (refreshOnBack) 'refreshOnBack': true,
         if (fitFilter != null) 'fitFilter': fitFilter!.toJson(),
+        if (sizeMapping != null) 'sizeMapping': sizeMapping!.toJson(),
       };
 }
