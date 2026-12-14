@@ -137,8 +137,6 @@ final class RemoteBannerAd extends BannerAd {
     return _getConfig(configId)?.prebidConfig.placementId ?? '';
   }
 
-  static const _defaultPrefetchMargin = 200;
-
   /// Lazy when the ad config says nothing, like every other platform.
   ///
   /// Flutter's lazy path needs the platform view to exist and be sized before
@@ -163,11 +161,12 @@ final class RemoteBannerAd extends BannerAd {
     return seconds * 1000;
   }
 
+  /// The ad config's `prefetchDistanceDp`. Absent or `null` means **no
+  /// prefetch**: the first request starts when the slot enters the viewport,
+  /// as in the native SDKs (it used to mean a hidden 200). Maps to
+  /// `prefetchMarginDp` on Android and `prefetchMarginPoints` on iOS.
   static int _getPrefetchMargin(String configId) {
-    // Fall back to 200 logical pixels when prefetchDistanceDp is absent or null.
-    // Maps to prefetchMarginDp on Android and prefetchMarginPoints on iOS.
-    return _getConfig(configId)?.config.prefetchDistanceDp ??
-        _defaultPrefetchMargin;
+    return _getConfig(configId)?.config.prefetchDistanceDp ?? 0;
   }
 
   static bool _getIsAdaptive(String configId) {

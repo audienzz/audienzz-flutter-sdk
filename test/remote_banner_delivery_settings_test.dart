@@ -68,7 +68,11 @@ void main() {
         isTrue,
         reason: 'lazy by default, like every other platform',
       );
-      expect(ad.prefetchMargin, 200);
+      expect(
+        ad.prefetchMargin,
+        0,
+        reason: 'no prefetchDistanceDp means no prefetch, as in the natives',
+      );
       expect(
         ad.refreshTimeInterval,
         0,

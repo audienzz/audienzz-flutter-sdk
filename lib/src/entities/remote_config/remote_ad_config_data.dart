@@ -36,8 +36,9 @@ class RemoteAdConfigData {
   /// Seconds between auto-refresh cycles. `null` when absent or null in the remote payload.
   final int? refreshTimeSeconds;
 
-  /// Prefetch margin in logical pixels (dp). `null` when absent or null in the remote payload.
-  /// Maps to `prefetchMarginDp` on Android and `prefetchMarginPoints` on iOS.
+  /// Prefetch margin in logical pixels (dp). `null` when absent or null in the remote payload,
+  /// which means no prefetch (0). Maps to `prefetchMarginDp` on Android and
+  /// `prefetchMarginPoints` on iOS.
   final int? prefetchDistanceDp;
 
   /// Whether the banner defers its auction until it approaches the viewport.
