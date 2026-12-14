@@ -1,5 +1,36 @@
 ## Unreleased
 
+- **iOS: no reload loop in fluid slots when a Prebid bid wins.** In a slot whose ad config sets
+  `gamConfig.includeFluid`, the iOS plugin resized Google's view to the Prebid creative size while
+  the native SDK keeps that view as wide as the slot. Each side undid the other after every load:
+  Google answered the size change with a new request of its own (same bid, no new auction; seen on
+  iPad ePaper as dozens of GAM and Xandr impressions per minute on a blank page), and on the
+  simulator the two size callbacks recursed until the app crashed. `resizeToPrebidCreative` no
+  longer applies to fluid slots; Google centers a fixed-size creative inside the fluid view, as in
+  the native SDK. Android was not affected (it resizes once per load).
+- **Anchor: inline mode, hidden until the first ad.** `AudienzzAnchorBanner(inline: true)` puts
+  the anchor where the widget is, full width, e.g. above the app's own bottom navigation, instead of
+  docking it to the screen edge: it takes space in the layout (0 until the first ad, then ad plus
+  tab; 1 logical pixel on Android, which needs a size to create the platform view) and reports its
+  height through `onInlineHeightChanged`. Both modes show nothing (no bar, tab or inset) until the
+  first ad. Needs the native SDKs with `attachInline`.
+- **Slot clearing and refresh on return for `AudienzzBanner`** (ad config `clearDistanceDp`,
+  `refreshOnReturnMinSeconds`, `refreshOnReturnDistanceDp`), as in the native SDKs. Farther than
+  the clear distance, the slot's ad is destroyed and the slot keeps its height; back within the
+  prefetch distance, a new auction runs in the same slot, reported as a reload. A slot that still
+  shows its ad refreshes when it comes back within the return distance (default: the prefetch
+  distance) if the ad is old enough; with a return distance of 0 it has to be refresh-eligible for
+  1 s first. `AdWidget` measures the distance to the visible area on its visibility poll, only for
+  slots with these settings. New plugin calls: `loadBannerAd` `continuesSlot`, and
+  `refreshBannerOnReturn`. Needs `AUBannerView.markContinuesSlot()` /
+  `refreshOnReturn(minSeconds:)` and `AudienzzAdViewHandler.markContinuesSlot()` /
+  `refreshOnReturn(minAgeMillis)` (native SDKs, not released yet). Diagnostics:
+  `AUDZ slot clear`, `AUDZ slot config-invalid`, and the native `returnRefresh` / `returnSkip`.
+- **Behaviour change: `prefetchDistanceDp: null` (or absent) now means no prefetch** for
+  `RemoteBannerAd` and `AudienzzBanner`: the first request starts when the slot enters the
+  viewport. It used to mean a hidden 200 dp/pt. Same rule as the native SDKs' next release. Ad
+  configs that relied on the old default must set `prefetchDistanceDp: 200` in the backend before
+  this version reaches publishers.
 - **Ad sizes per slot: `config.sizeMapping` and `config.fitFilter`** (remote banners).
   - `sizeMapping` gives size lists per window width (and optionally height), so a tablet or
     landscape layout can request 728x90, 800x250 or 970x250 while a phone requests 320x50 and
@@ -22,6 +53,15 @@
   anchored size and the iOS plugin fell through to an inline adaptive size. Both now request
   Google's large anchored size (50–150 dp, at most 20% of the screen height) first, as the native
   SDKs do; the fixed sizes stay behind it unless `includeReservationSizes: false`.
+- **Anchor close duration and show triggers.** `AudienzzAnchorBanner` `closeDuration` (`'session'`,
+  `'page'`, or `'30m'` / `'24h'` / `'7d'`, kept across app restarts), `showAfterSeconds` and
+  `showAfterScrollPoints` (whichever comes first). The native SDKs cannot see Flutter's scrolling,
+  so the widget watches `scrollController`, else the nearest enclosing `Scrollable`, and docks the
+  native anchor once the distance is reached. `null` = backend `anchorConfig`.
+- **Anchor ads: frequency cap for the collapsible overlay.** `AudienzzAnchorBanner`
+  `collapsibleMaxPerSession` (expanded collapsible ads per ad config and app session) and
+  `collapsibleMinIntervalSeconds` (time between two of them); a capped load is a normal anchor.
+  `null` = backend `anchorConfig`, `0` = no cap. Needs the native SDKs with the cap.
 - **Anchor ads.** New `AudienzzAnchorBanner`: an ad docked to the bottom (or top) of the screen,
   above the app's content, like a tab bar. It takes no space in the layout; while its page is the
   current one the native SDK docks it to the window and makes room for it (iOS: the safe area grows,

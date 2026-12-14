@@ -3,10 +3,16 @@ import 'dart:convert';
 
 import 'package:audienzz_sdk_flutter/src/ad_instance_manager.dart';
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
+import 'package:audienzz_sdk_flutter/src/constants/constants.dart';
 import 'package:audienzz_sdk_flutter/src/entities/ad_error.dart';
 import 'package:audienzz_sdk_flutter/src/entities/slot_targeting.dart';
 import 'package:audienzz_sdk_flutter/src/page/audienzz_page.dart';
 import 'package:audienzz_sdk_flutter/src/remote_config/audienzz_remote_config.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The screen edge an [AudienzzAnchorBanner] docks to.
@@ -80,6 +86,13 @@ class AudienzzAnchorController {
 /// page reported last): reporting another page removes it, and when its page
 /// comes back it docks again with a fresh ad. Removing the widget removes it.
 ///
+/// With [inline], the anchor is a normal full-width widget where you put it
+/// instead, e.g. right above a custom bottom navigation bar: it takes space in
+/// your layout (0 until the first ad) and does not touch the safe area.
+///
+/// Nothing shows before the first ad arrives, and nothing at all without a
+/// fill.
+///
 /// Settings left `null` come from the ad config's backend `anchorConfig`.
 ///
 /// ```dart
@@ -98,6 +111,12 @@ class AudienzzAnchorBanner extends StatefulWidget {
     this.position,
     this.controlStyle,
     this.collapsible,
+    this.collapsibleMaxPerSession,
+    this.collapsibleMinIntervalSeconds,
+    this.closeDuration,
+    this.showAfterScrollPoints,
+    this.showAfterSeconds,
+    this.scrollController,
     this.colors,
     this.pageKey,
     this.slotTargeting,
@@ -111,6 +130,8 @@ class AudienzzAnchorBanner extends StatefulWidget {
     this.onAdSizeChanged,
     this.onCollapseChanged,
     this.onClose,
+    this.inline = false,
+    this.onInlineHeightChanged,
   });
 
   final String adConfigId;
@@ -122,6 +143,43 @@ class AudienzzAnchorBanner extends StatefulWidget {
   /// draws its own collapse button, so the [AnchorControlStyle.collapse] tab
   /// is not shown.
   final bool? collapsible;
+
+  /// Frequency cap for [collapsible]: at most this many expanded collapsible
+  /// ads per ad config and app session; after that the anchor loads as a
+  /// normal anchor (with the [AnchorControlStyle.collapse] tab, if set). Only a
+  /// collapsible ad that actually filled counts. `0` = no cap; `null` = backend
+  /// `anchorConfig.collapsibleMaxPerSession`, else no cap. Counted in memory
+  /// only, so the count starts over with the next app launch.
+  final int? collapsibleMaxPerSession;
+
+  /// Minimum seconds between two expanded collapsible ads of this ad config;
+  /// until then the anchor loads as a normal anchor. `0` = no minimum; `null` =
+  /// backend `anchorConfig.collapsibleMinIntervalSeconds`, else none.
+  final int? collapsibleMinIntervalSeconds;
+
+  /// How long a close by the reader ([AnchorControlStyle.close]) lasts:
+  /// `'session'` (until the app restarts), `'page'` (until another page is
+  /// reported), or a duration such as `'30m'`, `'24h'`, `'7d'` (survives app
+  /// restarts). `null` = backend `anchorConfig.closeDuration`, else session.
+  final String? closeDuration;
+
+  /// Dock the anchor only after the reader scrolled this many logical pixels
+  /// (from where the scroll position was when the anchor's page became
+  /// current). Flutter draws its own scrolling, so the native SDK cannot see
+  /// it: this widget watches [scrollController], else the nearest enclosing
+  /// `Scrollable`, and docks the native anchor once the distance is reached.
+  /// Without either, it docks at once. `null` = backend
+  /// `anchorConfig.showAfterScrollPoints`, else none.
+  final double? showAfterScrollPoints;
+
+  /// Dock the anchor only this many seconds after its page became current.
+  /// With [showAfterScrollPoints] too, whichever comes first. `null` = backend
+  /// `anchorConfig.showAfterSeconds`, else none.
+  final double? showAfterSeconds;
+
+  /// The scroll view to watch for [showAfterScrollPoints], when the anchor is
+  /// not inside it (e.g. a sibling of the `ListView` in a `Stack`/`Scaffold`).
+  final ScrollController? scrollController;
   final AnchorColors? colors;
 
   /// The page the anchor belongs to, when it is not inside an `AudienzzPage`.
@@ -147,6 +205,17 @@ class AudienzzAnchorBanner extends StatefulWidget {
   /// The reader closed the anchor (control style [AnchorControlStyle.close]).
   final VoidCallback? onClose;
 
+  /// Inline mode: the anchor sits where this widget is, full width, and takes
+  /// space in the layout (0 until the first ad, then the ad plus the tab)
+  /// instead of docking to the screen edge. Use it to place the anchor above
+  /// your own bottom navigation. On Android the widget is 1 logical pixel high
+  /// (transparent) until the first ad: a platform view needs a size to be
+  /// created. Default `false` (docked).
+  final bool inline;
+
+  /// Inline mode: the anchor's height whenever it changes (0 while empty).
+  final void Function(double height)? onInlineHeightChanged;
+
   @override
   State<AudienzzAnchorBanner> createState() => _AudienzzAnchorBannerState();
 }
@@ -159,6 +228,16 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
   String? _page;
   bool _pageResolved = false;
   bool _attached = false;
+
+  /// Inline mode: the anchor's height as native reports it.
+  double _inlineHeight = 0;
+
+  /// Waiting for the scroll trigger, which Dart drives (see
+  /// [AudienzzAnchorBanner.showAfterScrollPoints]).
+  bool _waiting = false;
+  Listenable? _scrollSource;
+  double? _scrollStart;
+  Timer? _delay;
 
   @override
   void initState() {
@@ -193,6 +272,11 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         oldWidget.position != widget.position ||
         oldWidget.controlStyle != widget.controlStyle ||
         oldWidget.collapsible != widget.collapsible ||
+        oldWidget.collapsibleMaxPerSession != widget.collapsibleMaxPerSession ||
+        oldWidget.collapsibleMinIntervalSeconds !=
+            widget.collapsibleMinIntervalSeconds ||
+        oldWidget.closeDuration != widget.closeDuration ||
+        oldWidget.inline != widget.inline ||
         !_sameColors(oldWidget.colors, widget.colors);
     if (changed && _attached) {
       // Native docks a new anchor with the new settings.
@@ -210,6 +294,7 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
 
   @override
   void dispose() {
+    _cancelTrigger();
     adInstanceManager.pageEpoch.removeListener(_onPageEpochChanged);
     if (identical(widget.controller?._state, this)) {
       widget.controller?._state = null;
@@ -241,22 +326,117 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
     }
     // The native echo of a page report: its page is current again, or not.
     final active = adInstanceManager.lastReportedPage == page;
-    if (active && !_attached) {
-      _attach();
-    } else if (!active && _attached) {
-      _detach();
+    if (active && !_attached && !_waiting) {
+      _show();
+    } else if (!active) {
+      _cancelTrigger();
+      if (_attached) {
+        _detach();
+      }
     }
   }
 
   void _sync() {
-    if (_isPageActive && !_attached) {
-      _attach();
-    } else if (!_isPageActive && _attached) {
-      _detach();
+    if (_isPageActive && !_attached && !_waiting) {
+      _show();
+    } else if (!_isPageActive) {
+      _cancelTrigger();
+      if (_attached) {
+        _detach();
+      }
     }
   }
 
-  void _attach() {
+  num? _backend(String key) {
+    final value = AudienzzRemoteConfig.instance
+        .remoteConfigFor(widget.adConfigId)
+        ?.anchorConfig?[key];
+    return value is num ? value : null;
+  }
+
+  /// The scroll distance Dart has to watch: the app's value, else the
+  /// backend's.
+  double get _scrollTrigger =>
+      (widget.showAfterScrollPoints ?? _backend('showAfterScrollPoints') ?? 0)
+          .toDouble();
+
+  /// Docks now, or waits for the scroll trigger first. Native cannot see
+  /// Flutter's scrolling, so Dart waits and docks when the distance is reached
+  /// (or, with [AudienzzAnchorBanner.showAfterSeconds], after the delay).
+  void _show() {
+    final distance = _scrollTrigger;
+    final source = widget.scrollController ??
+        (mounted ? Scrollable.maybeOf(context)?.position : null);
+    if (distance <= 0 || source == null) {
+      if (distance > 0) {
+        AudienzzDiagnostics.log('anchor', 'noScrollable', {
+          'config': widget.adConfigId,
+        });
+      }
+      _attach();
+      return;
+    }
+    _waiting = true;
+    _scrollSource = source;
+    _scrollStart = _offset(source);
+    source.addListener(_onScroll);
+    final seconds =
+        (widget.showAfterSeconds ?? _backend('showAfterSeconds') ?? 0)
+            .toDouble();
+    if (seconds > 0) {
+      _delay = Timer(
+        Duration(milliseconds: (seconds * 1000).round()),
+        _fireTrigger,
+      );
+    }
+  }
+
+  static double? _offset(Listenable source) {
+    if (source is ScrollPosition) {
+      return source.hasPixels ? source.pixels : null;
+    }
+    if (source is ScrollController && source.hasClients) {
+      final position = source.positions.first;
+      return position.hasPixels ? position.pixels : null;
+    }
+    return null;
+  }
+
+  void _onScroll() {
+    final source = _scrollSource;
+    if (source == null) {
+      return;
+    }
+    final offset = _offset(source);
+    if (offset == null) {
+      return;
+    }
+    final start = _scrollStart ??= offset;
+    if ((offset - start).abs() >= _scrollTrigger) {
+      _fireTrigger();
+    }
+  }
+
+  void _fireTrigger() {
+    if (!_waiting || !mounted) {
+      return;
+    }
+    _cancelTrigger();
+    _attach(triggeredByDart: true);
+  }
+
+  void _cancelTrigger() {
+    _waiting = false;
+    _scrollSource?.removeListener(_onScroll);
+    _scrollSource = null;
+    _scrollStart = null;
+    _delay?.cancel();
+    _delay = null;
+  }
+
+  /// [triggeredByDart]: Dart already waited for the show condition, so native
+  /// gets both triggers as `0` (shows at once, ignores the backend's).
+  void _attach({bool triggeredByDart = false}) {
     final config =
         AudienzzRemoteConfig.instance.remoteConfigFor(widget.adConfigId);
     if (config == null) {
@@ -273,6 +453,8 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
       return;
     }
     _attached = true;
+    _inlineHeight = 0;
+    _rebuildInline();
     final colors = widget.colors?.toMap();
     final slotTargeting = SlotTargeting.normalize(widget.slotTargeting);
     unawaited(
@@ -281,9 +463,25 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         'adConfigId': widget.adConfigId,
         'adConfig': jsonEncode(config.toJson()),
         if (_page != null) 'pageKey': _page,
+        if (widget.inline) 'inline': true,
         if (widget.position != null) 'position': widget.position!.name,
         if (widget.controlStyle != null) 'control': widget.controlStyle!.name,
         if (widget.collapsible != null) 'collapsible': widget.collapsible,
+        if (widget.collapsibleMaxPerSession != null)
+          'collapsibleMaxPerSession': widget.collapsibleMaxPerSession,
+        if (widget.collapsibleMinIntervalSeconds != null)
+          'collapsibleMinIntervalSeconds': widget.collapsibleMinIntervalSeconds,
+        if (widget.closeDuration != null) 'closeDuration': widget.closeDuration,
+        if (triggeredByDart) ...{
+          'showAfterScrollPoints': 0.0,
+          'showAfterSeconds': 0.0,
+        } else ...{
+          // Native cannot see Flutter's scrolling; a scroll trigger reaching
+          // native (backend value with no Scrollable found) must not wait.
+          if (_scrollTrigger > 0) 'showAfterScrollPoints': 0.0,
+          if (widget.showAfterSeconds != null)
+            'showAfterSeconds': widget.showAfterSeconds,
+        },
         if (colors != null && colors.isNotEmpty) 'colors': colors,
         if (slotTargeting.isNotEmpty) 'slotTargeting': slotTargeting,
       }),
@@ -295,7 +493,28 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
       return;
     }
     _attached = false;
+    _inlineHeight = 0;
+    _rebuildInline();
     unawaited(_invoke('detachAnchor', {'anchorId': _anchorId}));
+  }
+
+  /// Inline, [_attached] decides whether the platform view is in the tree.
+  /// From inside a build (first dependencies, a widget update) the coming
+  /// build reads it anyway.
+  void _rebuildInline() {
+    if (!mounted || !widget.inline) {
+      return;
+    }
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _setCollapsed(bool collapsed) async {
@@ -359,6 +578,12 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
         widget.onCollapseChanged?.call(args['collapsed'] == true);
       case 'onClose':
         widget.onClose?.call();
+      case 'onInlineHeightChanged':
+        final height = (args['height'] as num?)?.toDouble() ?? 0;
+        if (height != _inlineHeight) {
+          setState(() => _inlineHeight = height);
+        }
+        widget.onInlineHeightChanged?.call(height);
     }
   }
 
@@ -373,5 +598,53 @@ class _AudienzzAnchorBannerState extends State<AudienzzAnchorBanner> {
       jsonEncode(SlotTargeting.normalize(b));
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    if (!widget.inline || !_attached) {
+      return const SizedBox.shrink();
+    }
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    // An Android platform view is only created once it has a size.
+    final height = android && _inlineHeight <= 0 ? 1.0 : _inlineHeight;
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: android ? _androidInlineView() : _iosInlineView(),
+    );
+  }
+
+  Widget _iosInlineView() => UiKitView(
+        key: ValueKey<int>(_anchorId),
+        viewType: Constants.anchorInlineViewName,
+        creationParams: _anchorId,
+        layoutDirection: TextDirection.ltr,
+        creationParamsCodec: const StandardMessageCodec(),
+      );
+
+  /// Texture layer hybrid composition, with the same touch handling as the
+  /// banner's `AdWidget` (see there).
+  Widget _androidInlineView() => PlatformViewLink(
+        key: ValueKey<int>(_anchorId),
+        viewType: Constants.anchorInlineViewName,
+        surfaceFactory: (_, controller) => AndroidViewSurface(
+          controller: controller as AndroidViewController,
+          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
+            Factory<TapGestureRecognizer>(TapGestureRecognizer.new),
+            Factory<LongPressGestureRecognizer>(
+              LongPressGestureRecognizer.new,
+            ),
+          },
+          hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        ),
+        onCreatePlatformView: (params) {
+          final controller = PlatformViewsService.initAndroidView(
+            id: params.id,
+            viewType: Constants.anchorInlineViewName,
+            layoutDirection: TextDirection.ltr,
+            creationParams: _anchorId,
+            creationParamsCodec: const StandardMessageCodec(),
+          )..addOnPlatformViewCreatedListener(params.onPlatformViewCreated);
+          unawaited(controller.create());
+          return controller;
+        },
+      );
 }

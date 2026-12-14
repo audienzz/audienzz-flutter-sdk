@@ -14,6 +14,9 @@ class RemoteAdConfigData {
     this.refreshOnBack = false,
     this.fitFilter,
     this.sizeMapping,
+    this.clearDistanceDp,
+    this.refreshOnReturnMinSeconds,
+    this.refreshOnReturnDistanceDp,
   });
 
   factory RemoteAdConfigData.fromJson(Map<String, dynamic> json) {
@@ -35,6 +38,13 @@ class RemoteAdConfigData {
       refreshOnBack: json['refreshOnBack'] == true,
       fitFilter: FitFilter.fromJson(json['fitFilter']),
       sizeMapping: SizeMapping.fromJson(json['sizeMapping']),
+      // Lenient like preloadDistancePages: anything but a non-negative whole
+      // number is off, as in the native SDKs.
+      clearDistanceDp: _nonNegativeInt(json['clearDistanceDp']),
+      refreshOnReturnMinSeconds:
+          _nonNegativeInt(json['refreshOnReturnMinSeconds']),
+      refreshOnReturnDistanceDp:
+          _nonNegativeInt(json['refreshOnReturnDistanceDp']),
     );
   }
 
@@ -43,8 +53,9 @@ class RemoteAdConfigData {
   /// Seconds between auto-refresh cycles. `null` when absent or null in the remote payload.
   final int? refreshTimeSeconds;
 
-  /// Prefetch margin in logical pixels (dp). `null` when absent or null in the remote payload.
-  /// Maps to `prefetchMarginDp` on Android and `prefetchMarginPoints` on iOS.
+  /// Prefetch margin in logical pixels (dp). `null` when absent or null in the remote payload,
+  /// which means no prefetch (0). Maps to `prefetchMarginDp` on Android and
+  /// `prefetchMarginPoints` on iOS.
   final int? prefetchDistanceDp;
 
   /// Whether the banner defers its auction until it approaches the viewport.
@@ -87,6 +98,23 @@ class RemoteAdConfigData {
   /// empty or without a valid rule.
   final SizeMapping? sizeMapping;
 
+  /// `AudienzzBanner`: farther than this (dp/pt) from the visible area, the
+  /// slot's ad is destroyed and the slot keeps its height; back within the
+  /// prefetch distance, a new auction runs in the same slot. `null` (absent,
+  /// negative or not a whole number) is off. Needs lazy loading and a value
+  /// above both the prefetch and the return distance, otherwise it is ignored.
+  final int? clearDistanceDp;
+
+  /// `AudienzzBanner`: a slot that still shows its ad refreshes when it comes
+  /// back within [refreshOnReturnDistanceDp], if the ad is at least this many
+  /// seconds old. `null` is off.
+  final int? refreshOnReturnMinSeconds;
+
+  /// The distance (dp/pt) that counts as "back" for
+  /// [refreshOnReturnMinSeconds]; `null` uses the prefetch distance. With `0`
+  /// the slot has to be on screen and refresh-eligible for 1 s first.
+  final int? refreshOnReturnDistanceDp;
+
   /// Same bounds as the native SDKs (a 32-bit Int): a larger number, or a
   /// non-finite one (`1e309` decodes to infinity), is treated as absent.
   static const _maxInt32 = 2147483647;
@@ -107,8 +135,10 @@ class RemoteAdConfigData {
 
   Map<String, dynamic> toJson() => {
         'adType': adType,
-        if (refreshTimeSeconds != null) 'refreshTimeSeconds': refreshTimeSeconds,
-        if (prefetchDistanceDp != null) 'prefetchDistanceDp': prefetchDistanceDp,
+        if (refreshTimeSeconds != null)
+          'refreshTimeSeconds': refreshTimeSeconds,
+        if (prefetchDistanceDp != null)
+          'prefetchDistanceDp': prefetchDistanceDp,
         if (lazyLoad != null) 'lazyLoad': lazyLoad,
         if (resizeToPrebidCreative != null)
           'resizeToPrebidCreative': resizeToPrebidCreative,
@@ -119,5 +149,10 @@ class RemoteAdConfigData {
         if (refreshOnBack) 'refreshOnBack': true,
         if (fitFilter != null) 'fitFilter': fitFilter!.toJson(),
         if (sizeMapping != null) 'sizeMapping': sizeMapping!.toJson(),
+        if (clearDistanceDp != null) 'clearDistanceDp': clearDistanceDp,
+        if (refreshOnReturnMinSeconds != null)
+          'refreshOnReturnMinSeconds': refreshOnReturnMinSeconds,
+        if (refreshOnReturnDistanceDp != null)
+          'refreshOnReturnDistanceDp': refreshOnReturnDistanceDp,
       };
 }

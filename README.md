@@ -156,7 +156,8 @@ Keep `slotKey` stable and unique within the page; it identifies the placement, n
 `au_slot` (the SDK assigns that). Reserve the expected height **before** the ad loads;
 `AudienzzBanner` mounts the placeholder, loads and disposes for you. Once a creative arrives the
 slot resizes to the delivered ad's height — see [Banner size](#banner-size). The backend owns lazy
-loading (default `true`), prefetch distance (default `200dp` / `200pt`) and refresh settings.
+loading (default `true`), prefetch distance (default none: load on entering the viewport) and
+refresh settings.
 
 ### 5. Show an interstitial
 
@@ -534,12 +535,29 @@ await remoteBanner.load();
 
 #### When the auction starts
 
-Both delivery settings of a `RemoteBannerAd` come from the ad config only — `lazyLoad` and `prefetchDistanceDp` (default `200` dp/pt) — so a placement is tuned in the backend, behaves the same on every platform, and changes without an app release. There are no arguments for them. When the ad config says nothing, both `RemoteBannerAd` and `AudienzzBanner` wait for the viewport (`lazyLoad` defaults to `true`), as on every other platform.
+Both delivery settings of a `RemoteBannerAd` come from the ad config only — `lazyLoad` and `prefetchDistanceDp` (absent or `null`: no prefetch, the slot loads when it enters the viewport) — so a placement is tuned in the backend, behaves the same on every platform, and changes without an app release. There are no arguments for them. When the ad config says nothing, both `RemoteBannerAd` and `AudienzzBanner` wait for the viewport (`lazyLoad` defaults to `true`), as on every other platform.
 
 > **Mount the `AdWidget` before the ad loads.** Lazy loading needs a mounted platform view with
 > non-zero dimensions. Waiting for `onAdLoaded` before mounting it prevents loading from starting.
 > Reserve the expected dimensions from the first build, or use `AudienzzBanner`, which does this
 > for you. To request immediately regardless of position, set `lazyLoad: false` in the backend.
+
+#### Slot clearing and refresh on return (`AudienzzBanner`)
+
+Three more ad config fields, all off when absent or `null`, the same as in the native SDKs:
+
+| Field | What it does |
+|---|---|
+| `clearDistanceDp` | Farther than this from the visible area, the slot's ad is destroyed (its OMID session ends) and the slot keeps its height. Back within `prefetchDistanceDp`, a new auction runs in the **same** slot: same `au_slot`, `hb_refresh_count` +1, reported as a reload (`is_refresh=true`, `slot_reload=1`). Needs lazy loading and a value above both the prefetch and the return distance; otherwise it is ignored (`AUDZ slot config-invalid`). |
+| `refreshOnReturnMinSeconds` | A slot that still shows its ad refreshes when it comes back within the return distance, if the ad is at least this many seconds old. The first approach after a creative loads is not a return. |
+| `refreshOnReturnDistanceDp` | The distance that counts as "back"; absent: the prefetch distance. With `0` the slot has to be on screen and refresh-eligible for 1 s first, so a slot only scrolled past does not refresh. |
+
+Only `AudienzzBanner` does this: it owns its ads and can replace one. With `RemoteBannerAd` the app
+owns the ad, so these fields have no effect there. Keep the banner mounted for it to work: the
+distance is measured while it is laid out. A `ListView` disposes children beyond its `cacheExtent`
+(250 px by default), which already destroys their ads, and a kept-alive child that is not laid out
+cannot be measured; use a `Column` in a `SingleChildScrollView`, or a larger `cacheExtent`, for a
+clear distance to matter. Needs the native SDKs with the public slot hooks (not released yet).
 
 #### Fixed Size Banner
 The SDK uses the sizes defined in the remote configuration. Placed where the height is open (a
@@ -668,14 +686,16 @@ room for it:
 
 It follows its page (the surrounding `AudienzzPage`, else `pageKey`, else the page reported last):
 reporting another page removes it, coming back docks it again with a fresh ad, and removing the
-widget removes it. Nothing shows until the ad has loaded, and nothing when the first request comes
-back empty.
+widget removes it. Nothing shows until the ad has loaded (no bar, tab or inset), and nothing when
+the first request comes back empty.
 
 | Property | Default | |
 |---|---|---|
 | `position` | backend, else `AnchorPosition.bottom` | screen edge |
 | `controlStyle` | backend, else `AnchorControlStyle.collapse` | `none`, `collapse` (tab that collapses / expands the ad), `close` (× that removes it for the app session) |
 | `collapsible` | backend, else `false` | asks Google for a collapsible banner (Google demand only; Google draws its own button, so the collapse tab is hidden) |
+| `collapsibleMaxPerSession` | backend, else `0` (no cap) | at most this many expanded collapsible ads per ad config and app session; after that the anchor loads as a normal anchor. Only a collapsible ad that filled counts; counted in memory only, so it starts over with each app launch |
+| `collapsibleMinIntervalSeconds` | backend, else `0` (none) | minimum seconds between two expanded collapsible ads; until then the anchor loads as a normal anchor |
 | `colors` | backend, else system colors | `AnchorColors(background:, hairline:, tab:, icon:)`, each `AnchorColor(light: '#RRGGBB', dark: '#RRGGBB')` |
 | `slotTargeting` | the ad config's `targeting` | key-values for this anchor, as in [Per-slot key-values](#per-slot-key-values); a change applies from the next auction without docking again |
 
@@ -683,6 +703,31 @@ Settings the app leaves `null` come from the ad config's backend `anchorConfig`.
 from code with an `AudienzzAnchorController` (`controller.setCollapsed(true)`); `onCollapseChanged`,
 `onClose` and `onAdSizeChanged` sit next to the usual `onAdLoaded` / `onAdFailedToLoad` /
 `onAdClicked` / `onAdImpression` callbacks.
+
+- **Inline**: `inline: true` puts the anchor where the widget is instead of docking it to the
+  screen edge, full width, e.g. above your own bottom navigation bar. It then takes space in your
+  layout: 0 until the first ad (1 logical pixel on Android, where a platform view needs a size),
+  then the ad plus the tab (`onInlineHeightChanged` reports it). The safe area is not touched.
+
+  ```dart
+  Scaffold(
+    bottomNavigationBar: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const AudienzzAnchorBanner(adConfigId: '123', inline: true),
+        MyTabBar(),
+      ],
+    ),
+    body: ArticleBody(),
+  )
+  ```
+
+- **Close duration and show triggers**: `closeDuration` (`'session'`, `'page'` or `'30m'`/`'24h'`/`'7d'`,
+  how long a × close lasts), `showAfterSeconds` and `showAfterScrollPoints` (dock only after a delay or
+  after the reader scrolled that far, whichever comes first); `null` = backend `anchorConfig`. The native
+  SDK cannot see Flutter's scrolling, so the widget watches `scrollController` (else the nearest
+  enclosing `Scrollable`) and docks the native anchor once the distance is reached; with neither it
+  docks at once.
 
 ## Gallery ads (ePaper, `PageView`)
 
@@ -1119,7 +1164,7 @@ await AudienzzSdkFlutter.instance.setBlankOnScreenReload(true);
 
 ## InterstitialAd (extends AdWithoutView)
 
-An interstitial's formats and API frameworks are not arguments: they are backend-controlled (`prebidConfig.format` / `prebidConfig.apis`). A `RemoteInterstitialAd` uses its ad config's values; a hand-built `InterstitialAd` requests banner + video with MRAID 1/2/3 + OMID 1. See [docs/interstitial-capabilities.md](docs/interstitial-capabilities.md).
+An interstitial's formats and API frameworks are not arguments: they are backend-controlled (`prebidConfig.format` / `prebidConfig.apis`). A `RemoteInterstitialAd` uses its ad config's values; a hand-built `InterstitialAd`, like an ad config without a format, requests banner only with MRAID 1/2/3 + OMID 1. See [docs/interstitial-capabilities.md](docs/interstitial-capabilities.md).
 
 | Property/Method     | Type                                               | Description                                                   |
 |---------------------|----------------------------------------------------|---------------------------------------------------------------|

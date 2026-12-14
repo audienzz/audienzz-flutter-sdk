@@ -9,7 +9,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
     private var manager: AdInstanceManager
     private var targetingWrapper: AudienzzTargetingWrapper
     private var previousDiagnosticsSink: ((String) -> Void)?
-    private let anchorManager: FAnchorManager
+    let anchorManager: FAnchorManager
 
     init(binaryMessenger: FlutterBinaryMessenger) {
         manager = AdInstanceManager(binaryMessenger: binaryMessenger)
@@ -80,6 +80,10 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
         registrar.register(
             viewFactory,
             withId: "audienzz_sdk_flutter/ad_widget"
+        )
+        registrar.register(
+            FAnchorInlineViewFactory(manager: instance.anchorManager),
+            withId: "audienzz_sdk_flutter/anchor_inline"
         )
 
         registrar.publish(instance)
@@ -291,6 +295,8 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
             }
             bannerAd.slotTargeting = FSlotTargeting.read(args["slotTargeting"])
             bannerAd.sdkSlotTargeting = FSlotTargeting.read(args["sdkSlotTargeting"])
+            // A cleared slot's new ad (clearDistanceDp): its first auction is a reload.
+            bannerAd.continuesSlot = args["continuesSlot"] as? Bool == true
             manager.loadAd(ad: bannerAd)
             // Whether the native SDK keeps the ad across page returns; Dart rebuilds the view on a
             // return only when it does not.
@@ -500,6 +506,17 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                let bannerAd = manager.ad(for: adId) as? FBannerAd
             {
                 bannerAd.resumeAutoRefresh()
+            }
+            result(nil)
+
+        case "refreshBannerOnReturn":
+            // Dart saw the slot come back (refreshOnReturnMinSeconds); native checks the
+            // creative's age, a request in flight, a hold and the page.
+            if let args = call.arguments as? [String: Any],
+               let adId = args["adId"] as? NSNumber,
+               let bannerAd = manager.ad(for: adId) as? FBannerAd
+            {
+                bannerAd.refreshOnReturn(minSeconds: (args["minSeconds"] as? NSNumber)?.intValue ?? 0)
             }
             result(nil)
 
