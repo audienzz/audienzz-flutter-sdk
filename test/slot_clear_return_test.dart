@@ -90,8 +90,14 @@ void main() {
       expect(settings.clearDistance, isNull);
     });
 
-    test('no prefetch distance means 0', () {
+    test('no prefetch distance means 200', () {
       final settings = resolve({'refreshOnReturnMinSeconds': 10});
+      expect(settings!.returnDistance, 200);
+    });
+
+    test('an explicit 0 prefetch distance stays 0', () {
+      final settings =
+          resolve({'prefetchDistanceDp': 0, 'refreshOnReturnMinSeconds': 10});
       expect(settings!.returnDistance, 0);
     });
 

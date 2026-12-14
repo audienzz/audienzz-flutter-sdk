@@ -535,7 +535,7 @@ await remoteBanner.load();
 
 #### When the auction starts
 
-Both delivery settings of a `RemoteBannerAd` come from the ad config only — `lazyLoad` and `prefetchDistanceDp` (absent or `null`: no prefetch, the slot loads when it enters the viewport) — so a placement is tuned in the backend, behaves the same on every platform, and changes without an app release. There are no arguments for them. When the ad config says nothing, both `RemoteBannerAd` and `AudienzzBanner` wait for the viewport (`lazyLoad` defaults to `true`), as on every other platform.
+Both delivery settings of a `RemoteBannerAd` come from the ad config only — `lazyLoad` and `prefetchDistanceDp` (absent or `null`: 200; `0`: no prefetch, the slot loads when it enters the viewport) — so a placement is tuned in the backend, behaves the same on every platform, and changes without an app release. There are no arguments for them. When the ad config says nothing, both `RemoteBannerAd` and `AudienzzBanner` wait for the viewport (`lazyLoad` defaults to `true`), as on every other platform.
 
 > **Mount the `AdWidget` before the ad loads.** Lazy loading needs a mounted platform view with
 > non-zero dimensions. Waiting for `onAdLoaded` before mounting it prevents loading from starting.

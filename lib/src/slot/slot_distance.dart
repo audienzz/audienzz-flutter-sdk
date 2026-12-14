@@ -1,4 +1,5 @@
 import 'package:audienzz_sdk_flutter/src/audienzz_diagnostics.dart';
+import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_config_data.dart';
 import 'package:audienzz_sdk_flutter/src/entities/remote_config/remote_ad_configuration.dart';
 
 /// Distance-driven slot behaviour of an `AudienzzBanner`, from its ad config:
@@ -41,7 +42,8 @@ final class SlotDistanceSettings {
     required bool lazyLoad,
   }) {
     final data = config.config;
-    final prefetch = data.prefetchDistanceDp ?? 0;
+    final prefetch =
+        data.prefetchDistanceDp ?? RemoteAdConfigData.defaultPrefetchDistanceDp;
     final minSeconds = data.refreshOnReturnMinSeconds;
     final returnDistance =
         minSeconds == null ? null : data.refreshOnReturnDistanceDp ?? prefetch;

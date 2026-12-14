@@ -54,9 +54,14 @@ class RemoteAdConfigData {
   final int? refreshTimeSeconds;
 
   /// Prefetch margin in logical pixels (dp). `null` when absent or null in the remote payload,
-  /// which means no prefetch (0). Maps to `prefetchMarginDp` on Android and
-  /// `prefetchMarginPoints` on iOS.
+  /// which means [defaultPrefetchDistanceDp]; `0` means no prefetch. Maps to
+  /// `prefetchMarginDp` on Android and `prefetchMarginPoints` on iOS.
   final int? prefetchDistanceDp;
+
+  /// The prefetch distance of an ad config that sets none: 200 dp/pt, as in the
+  /// native SDKs and every released version (the backend sends `null` for
+  /// placements nobody tuned).
+  static const defaultPrefetchDistanceDp = 200;
 
   /// Whether the banner defers its auction until it approaches the viewport.
   /// `null` when absent or null in the remote payload; the SDK default applies.

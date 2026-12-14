@@ -26,11 +26,6 @@
   `refreshOnReturn(minSeconds:)` and `AudienzzAdViewHandler.markContinuesSlot()` /
   `refreshOnReturn(minAgeMillis)` (native SDKs, not released yet). Diagnostics:
   `AUDZ slot clear`, `AUDZ slot config-invalid`, and the native `returnRefresh` / `returnSkip`.
-- **Behaviour change: `prefetchDistanceDp: null` (or absent) now means no prefetch** for
-  `RemoteBannerAd` and `AudienzzBanner`: the first request starts when the slot enters the
-  viewport. It used to mean a hidden 200 dp/pt. Same rule as the native SDKs' next release. Ad
-  configs that relied on the old default must set `prefetchDistanceDp: 200` in the backend before
-  this version reaches publishers.
 - **Ad sizes per slot: `config.sizeMapping` and `config.fitFilter`** (remote banners).
   - `sizeMapping` gives size lists per window width (and optionally height), so a tablet or
     landscape layout can request 728x90, 800x250 or 970x250 while a phone requests 320x50 and
