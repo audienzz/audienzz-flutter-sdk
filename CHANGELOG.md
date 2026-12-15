@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **Native SDKs: iOS 0.4.9, Android 0.3.8.** They bring anchor banners, per-slot key-values, ad
+  sizes per slot (`config.sizeMapping` / `config.fitFilter`), slot clearing and refresh on return,
+  banner-only interstitials by default and `au_mediationExcl` for own campaigns. **iOS apps must add
+  one Podfile line:** CocoaPods trunk is read-only since 2026-12-02, so the iOS SDK comes from its
+  GitHub tag: `pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.9'` (see README, "iOS: Podfile line"). The native SDKs' own Prebid creative
+  resizer is turned off for Flutter banners; the plugin keeps resizing them itself, as before.
 - **iOS: no reload loop in fluid slots when a Prebid bid wins.** In a slot whose ad config sets
   `gamConfig.includeFluid`, the iOS plugin resized Google's view to the Prebid creative size while
   the native SDK keeps that view as wide as the slot. Each side undid the other after every load:

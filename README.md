@@ -11,13 +11,14 @@ Audienzz SDK Flutter
 - **Fluid GAM size:** `gamConfig.includeFluid: true` also requests fluid creatives, such as GAM
   native styles. The banner sizes itself to the creative's height; Prebid is unchanged.
   See [Banner Ad (Remote Config)](#banner-ad-remote-config).
-- **Native SDKs:** iOS `0.4.6`, Android `0.3.6`.
+- **Native SDKs:** iOS `0.4.9`, Android `0.3.8`.
 
 All new ad config fields are optional; without them the defaults apply. Full list:
 [CHANGELOG](CHANGELOG.md).
 
-> **Native dependencies:** Android `com.audienzz:sdk:0.3.6` (Maven Central) and
-> iOS `AudienzziOSSDK ~> 0.4.6` (CocoaPods). The library and examples use these published
+> **Native dependencies:** Android `com.audienzz:sdk:0.3.8` (Maven Central) and
+> iOS `AudienzziOSSDK ~> 0.4.9` (GitHub tag; CocoaPods trunk is read-only since 2026-12-02, so your
+> Podfile needs one line, see [iOS: Podfile line](#ios-podfile-line)). The library and examples use these published
 > releases by default, including analytics batching, foreground/interstitial page continuity,
 > cold-start attribution and one `viewability.start` per creative.
 >
@@ -42,6 +43,13 @@ delivery, and managed widgets own each banner's lifecycle. Five steps.
 
 ```sh
 flutter pub add audienzz_sdk_flutter
+```
+
+iOS: add the SDK's GitHub tag to `ios/Podfile`, inside the `Runner` target (see
+[iOS: Podfile line](#ios-podfile-line)):
+
+```ruby
+pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.9'
 ```
 
 The examples below target **this branch’s managed APIs**. Check your package release before copying
@@ -201,7 +209,7 @@ Flutter `SafeArea` protects app content, but cannot inset Google's separate full
 See the [system-bar checks](LOCAL_TESTING.md#interstitial-status-bar-and-close-button) for limits
 and device verification.
 
-**Android release dependency:** Android `0.3.3` and newer (this bridge selects `0.3.6`) include the native
+**Android release dependency:** Android `0.3.3` and newer (this bridge selects `0.3.8`) include the native
 foreground-tracking fix for translucent Google ad activities. See
 [verification steps](LOCAL_TESTING.md#android-interstitial-return-regression).
 
@@ -262,6 +270,20 @@ flutter pub add audienzz_sdk_flutter
 
 This selects a published package version and adds it to `pubspec.yaml`. Use the release matching
 the native dependencies listed above; retain the generated version constraint.
+
+### iOS: Podfile line
+
+CocoaPods trunk became read-only on 2026-12-02 and accepts no new versions, so `AudienzziOSSDK`
+0.4.9 and later are installed from their GitHub tag. Add this line to `ios/Podfile`, inside the
+`Runner` target:
+
+```ruby
+pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.9'
+```
+
+When you update this package to a version that needs a newer iOS SDK, change the tag to the version
+named in the native dependencies note at the top of this README. `pod install` fails with
+"required ~> 0.4.x" until the tag matches.
 
 Setup Android
 -------

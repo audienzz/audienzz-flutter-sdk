@@ -497,6 +497,10 @@ class BannerAd(
             val handler = AudienzzAdViewHandler(adView, adUnit, requestContext)
             adViewHandler = handler
             handler.headerBiddingEnabled = headerBidding
+            // The plugin sizes the banner to the Prebid creative itself (applyPrebidSize). The
+            // native SDK does the same by default since 0.3.7; two resizers on one view fight, so
+            // the native one stays off.
+            handler.resizeToPrebidCreative = false
             // A Flutter banner lives in the single FlutterActivity, so the native page coordinator
             // cannot tell one route's ads from another's by host identity. Tag the handler with the
             // route key reported to pageImpression so it matches by value instead — this is what
