@@ -427,6 +427,10 @@ class FBannerAd: FBaseAd, FAd, FDisposableAd, FFullScreenCoverableAd, FlutterPla
         auBannerView?.fillsWidthWithAdSubview = includeFluid
         // Before createAd, which is where the ad joins its page.
         auBannerView?.keepsAdAcrossPages = keepsAdAcrossPages
+        // The plugin sizes the banner to the Prebid creative itself (see `prebidAdjusted`, which
+        // also leaves fluid slots alone). The native SDK does the same by default since 0.4.7; two
+        // resizers on one view fight, so the native one stays off.
+        auBannerView?.resizeToPrebidCreative = false
         // Before the first auction: it is reported as a reload of the slot, whose au_slot and
         // hb_refresh_count continue through the shared request context.
         if continuesSlot { auBannerView?.markContinuesSlot() }
