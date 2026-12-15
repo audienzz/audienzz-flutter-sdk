@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.6
 
 - **Native SDKs: iOS 0.4.9, Android 0.3.8.** They bring anchor banners, per-slot key-values, ad
   sizes per slot (`config.sizeMapping` / `config.fitFilter`), slot clearing and refresh on return,

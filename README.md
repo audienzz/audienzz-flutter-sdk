@@ -1,16 +1,21 @@
 Audienzz SDK Flutter
 ========
 
-## What's new in 0.3.4
+## What's new in 0.3.6
 
-- **Gallery ads for ePaper and other paged screens** (`AudienzzGalleryAds` + `AudienzzGalleryAd`):
-  an ad is preloaded once the reader is within `config.preloadDistancePages` pages of it
-  (default 2). It is kept when the reader opens an article and comes back, unless
-  `config.refreshOnBack` is `true`. Refresh follows `refreshTimeSeconds` and only counts while the
-  ad is on screen. See [Gallery ads](#gallery-ads-epaper-pageview).
-- **Fluid GAM size:** `gamConfig.includeFluid: true` also requests fluid creatives, such as GAM
-  native styles. The banner sizes itself to the creative's height; Prebid is unchanged.
-  See [Banner Ad (Remote Config)](#banner-ad-remote-config).
+- **iOS apps: one Podfile line.** CocoaPods trunk is read-only since 2026-12-02, so the iOS SDK
+  comes from its GitHub tag. Add to `ios/Podfile`, inside the `Runner` target:
+  `pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.9'`.
+  See [iOS: Podfile line](#ios-podfile-line).
+- **Anchor ads** (`AudienzzAnchorBanner`): docked to the bottom or top, optional collapse/close
+  tab, close duration, show triggers, a cap for Google's collapsible overlay, and inline mode.
+  See [Anchor ad](#anchor-ad).
+- **Per-slot key-values:** `slotTargeting` on `AudienzzBanner`, `RemoteBannerAd` and the anchor;
+  added to the ad config's `targeting`.
+- **Ad sizes per slot:** `config.sizeMapping` and `config.fitFilter`.
+- **Slot clearing and refresh on return** for `AudienzzBanner` (`clearDistanceDp`,
+  `refreshOnReturnMinSeconds`, `refreshOnReturnDistanceDp`).
+- **iOS: no reload loop in fluid slots** when a Prebid bid wins (SV ePaper).
 - **Native SDKs:** iOS `0.4.9`, Android `0.3.8`.
 
 All new ad config fields are optional; without them the defaults apply. Full list:
