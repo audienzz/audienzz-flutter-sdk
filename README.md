@@ -1,6 +1,14 @@
 Audienzz SDK Flutter
 ========
 
+## What's new in 0.3.7
+
+- **Native SDKs:** iOS `0.4.10`, Android `0.3.9`. iOS apps update the tag in their Podfile line
+  (inside the `Runner` target): `pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.10'`.
+- **Own campaigns can win in GAM on interstitials too:** a zero-price own creative that wins Prebid
+  adds `au_mediationExcl=1` to the interstitial's GAM request, as for banners. Needs a sponsorship
+  line item on the interstitial ad units targeting `au_mediationExcl=1`.
+
 ## What's new in 0.3.6
 
 - **iOS apps: one Podfile line.** CocoaPods trunk is read-only since 2026-12-02, so the iOS SDK
@@ -21,8 +29,8 @@ Audienzz SDK Flutter
 All new ad config fields are optional; without them the defaults apply. Full list:
 [CHANGELOG](CHANGELOG.md).
 
-> **Native dependencies:** Android `com.audienzz:sdk:0.3.8` (Maven Central) and
-> iOS `AudienzziOSSDK ~> 0.4.9` (GitHub tag; CocoaPods trunk is read-only since 2026-12-02, so your
+> **Native dependencies:** Android `com.audienzz:sdk:0.3.9` (Maven Central) and
+> iOS `AudienzziOSSDK ~> 0.4.10` (GitHub tag; CocoaPods trunk is read-only since 2026-12-02, so your
 > Podfile needs one line, see [iOS: Podfile line](#ios-podfile-line)). The library and examples use these published
 > releases by default, including analytics batching, foreground/interstitial page continuity,
 > cold-start attribution and one `viewability.start` per creative.
@@ -54,7 +62,7 @@ iOS: add the SDK's GitHub tag to `ios/Podfile`, inside the `Runner` target (see
 [iOS: Podfile line](#ios-podfile-line)):
 
 ```ruby
-pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.9'
+pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.10'
 ```
 
 The examples below target **this branch’s managed APIs**. Check your package release before copying
@@ -214,7 +222,7 @@ Flutter `SafeArea` protects app content, but cannot inset Google's separate full
 See the [system-bar checks](LOCAL_TESTING.md#interstitial-status-bar-and-close-button) for limits
 and device verification.
 
-**Android release dependency:** Android `0.3.3` and newer (this bridge selects `0.3.8`) include the native
+**Android release dependency:** Android `0.3.3` and newer (this bridge selects `0.3.9`) include the native
 foreground-tracking fix for translucent Google ad activities. See
 [verification steps](LOCAL_TESTING.md#android-interstitial-return-regression).
 
@@ -283,7 +291,7 @@ CocoaPods trunk became read-only on 2026-12-02 and accepts no new versions, so `
 `Runner` target:
 
 ```ruby
-pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.9'
+pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.10'
 ```
 
 When you update this package to a version that needs a newer iOS SDK, change the tag to the version

@@ -1,3 +1,10 @@
+## 0.3.7
+
+- **Native SDKs: iOS 0.4.10, Android 0.3.9.** Interstitials (`RemoteInterstitialAd`, `InterstitialAd`)
+  now send `au_mediationExcl=1` when a zero-price own campaign wins Prebid, as banners already did, so
+  a GAM sponsorship line item can serve it above AdX. iOS apps update the tag in their Podfile line to
+  `0.4.10`.
+
 ## 0.3.6
 
 - **Native SDKs: iOS 0.4.9, Android 0.3.8.** They bring anchor banners, per-slot key-values, ad
