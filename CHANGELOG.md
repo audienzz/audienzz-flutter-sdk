@@ -1,3 +1,10 @@
+## Unreleased
+
+- **Backend switch `mediationExclEnabled` is forwarded to native.** Flutter fetches the publisher
+  config in Dart, so it now passes `mediationExclEnabled` on to the native SDKs at initialize;
+  `false` turns `au_mediationExcl` off for that publisher, absent keeps it on. Needs the native
+  release that reads it (re-pin).
+
 ## 0.3.7
 
 - **Native SDKs: iOS 0.4.10, Android 0.3.9.** Interstitials (`RemoteInterstitialAd`, `InterstitialAd`)

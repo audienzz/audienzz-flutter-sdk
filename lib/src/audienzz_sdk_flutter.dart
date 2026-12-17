@@ -150,6 +150,7 @@ final class AudienzzSdkFlutter {
       // read this itself. An absent value stays null and native applies its own default (enabled).
       ppidEnabled: config?.ppidEnabled,
       analyticsBatchSize: config?.analyticsBatchSize,
+      mediationExclEnabled: config?.mediationExclEnabled,
     );
   }
 

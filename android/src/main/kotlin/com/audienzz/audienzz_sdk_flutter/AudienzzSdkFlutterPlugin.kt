@@ -87,6 +87,9 @@ class AudienzzSdkFlutterPlugin : FlutterPlugin, ActivityAware, MethodCallHandler
                 AudienzzPrebidMobile.applyBackendAnalyticsConfig(
                     batchSize = call.argument<Int>("analyticsBatchSize"),
                 )
+                AudienzzPrebidMobile.applyBackendMediationExclConfig(
+                    enabled = call.argument<Boolean?>("mediationExclEnabled"),
+                )
                 if (!AudienzzPrebidMobile.configureAnalytics(
                         call.argument<String>("publisherId"),
                         call.argument<String>("environment") ?: "production")) {

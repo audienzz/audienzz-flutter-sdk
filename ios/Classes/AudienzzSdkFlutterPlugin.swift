@@ -164,6 +164,7 @@ public class AudienzzSdkFlutterPlugin: NSObject, FlutterPlugin {
                 // cannot read this itself. An absent value stays nil and native keeps its default.
                 Audienzz.shared.applyBackendPpidConfig(ppidEnabled: args["ppidEnabled"] as? Bool)
                 Audienzz.shared.applyBackendAnalyticsConfig(batchSize: args["analyticsBatchSize"] as? Int)
+                Audienzz.shared.applyBackendMediationExclConfig(enabled: args["mediationExclEnabled"] as? Bool)
                 guard Audienzz.shared.configureAnalytics(
                     publisherId: args["publisherId"] as? String,
                     environment: args["environment"] as? String ?? "production") else {
