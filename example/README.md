@@ -5,7 +5,7 @@ This app also contains lower-level and legacy examples for regression testing.
 
 ## Run
 
-The example defaults to published **Android 0.3.9 / iOS 0.4.10**; no sibling checkout is needed.
+The example defaults to published **Android 0.3.10 / iOS 0.4.11**; no sibling checkout is needed.
 Optional local native testing is documented in [LOCAL_TESTING.md](../LOCAL_TESTING.md).
 Run from the repository root:
 

@@ -280,6 +280,7 @@ final class AdInstanceManager {
     String? prebidServerUrl,
     bool? ppidEnabled,
     int? analyticsBatchSize,
+    bool? mediationExclEnabled,
   }) async {
     try {
       final initializationStatus =
@@ -293,6 +294,8 @@ final class AdInstanceManager {
           if (ppidEnabled != null) 'ppidEnabled': ppidEnabled,
           if (analyticsBatchSize != null)
             'analyticsBatchSize': analyticsBatchSize,
+          if (mediationExclEnabled != null)
+            'mediationExclEnabled': mediationExclEnabled,
         },
       );
 

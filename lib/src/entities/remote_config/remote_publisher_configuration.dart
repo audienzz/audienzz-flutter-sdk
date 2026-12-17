@@ -14,6 +14,7 @@ class RemotePublisherConfiguration {
     this.ppidEnabled,
     this.smartRefreshV2,
     this.analyticsBatchSize,
+    this.mediationExclEnabled,
   });
 
   factory RemotePublisherConfiguration.fromJson(Map<String, dynamic> json) {
@@ -33,6 +34,10 @@ class RemotePublisherConfiguration {
       ppidEnabled: json['ppidEnabled'] as bool?,
       smartRefreshV2: json['smartRefreshV2'] as bool?,
       analyticsBatchSize: _readBatchSize(json['analyticsBatchSize']),
+      // A wrong type means absent: it must never break config decoding.
+      mediationExclEnabled: json['mediationExclEnabled'] is bool
+          ? json['mediationExclEnabled'] as bool
+          : null,
     );
   }
 
@@ -79,6 +84,11 @@ class RemotePublisherConfiguration {
   /// [AudienzzSdkFlutter.setSmartRefreshV2Enabled] takes precedence.
   final bool? smartRefreshV2;
 
+  /// Backend switch for `au_mediationExcl=1` (own campaigns served above AdX
+  /// and the GAM floors). `false` → native never sends the key for this
+  /// publisher. Absent/null → enabled.
+  final bool? mediationExclEnabled;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         if (sdkId != null) 'sdkId': sdkId,
@@ -90,5 +100,7 @@ class RemotePublisherConfiguration {
         if (smartRefreshV2 != null) 'smartRefreshV2': smartRefreshV2,
         if (analyticsBatchSize != null)
           'analyticsBatchSize': analyticsBatchSize,
+        if (mediationExclEnabled != null)
+          'mediationExclEnabled': mediationExclEnabled,
       };
 }
