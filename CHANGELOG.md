@@ -1,9 +1,11 @@
-## Unreleased
+## 0.3.8
 
+- **Native SDKs: iOS 0.4.11, Android 0.3.10.** Own campaigns now get `au_mediationExcl=1` whatever
+  their price (banners and interstitials), so priced own campaigns are no longer blocked by the GAM
+  floors. iOS apps update the tag in their Podfile line to `0.4.11`.
 - **Backend switch `mediationExclEnabled` is forwarded to native.** Flutter fetches the publisher
   config in Dart, so it now passes `mediationExclEnabled` on to the native SDKs at initialize;
-  `false` turns `au_mediationExcl` off for that publisher, absent keeps it on. Needs the native
-  release that reads it (re-pin).
+  `false` turns `au_mediationExcl` off for that publisher, absent keeps it on.
 
 ## 0.3.7
 

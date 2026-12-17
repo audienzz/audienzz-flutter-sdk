@@ -1,6 +1,6 @@
 # Testing the examples and optional local native SDKs
 
-The library and examples default to published Android `0.3.9` and iOS `0.4.10` (GitHub tag).
+The library and examples default to published Android `0.3.10` and iOS `0.4.11` (GitHub tag).
 No sibling checkout is required. These releases include analytics batching, foreground/interstitial
 page continuity, cold-start attribution, Android bridge page recovery, and one `viewability.start`
 per creative. Local native testing is an explicit opt-in described below.
@@ -23,7 +23,7 @@ recovery separately from periodic timing.
 
 ## Android — optional local Maven build
 
-Published Android `0.3.9` is the default. To test native edits, publish the sibling checkout:
+Published Android `0.3.10` is the default. To test native edits, publish the sibling checkout:
 
 ```bash
 cd ../audienzz-android-sdk
@@ -32,12 +32,12 @@ cd ../audienzz-android-sdk
 cd ../audienzz-flutter-sdk/example/android
 ./gradlew :app:dependencyInsight --dependency com.audienzz:sdk \
   --configuration debugRuntimeClasspath --refresh-dependencies \
-  -PaudienzzNativeVersion=0.3.9-local
+  -PaudienzzNativeVersion=0.3.10-local
 ```
 
 The init script changes only the local publication coordinate and disables signing for that
 local build. It does not edit the native release version or publish anything remotely. Resolution
-must show `com.audienzz:sdk:0.3.9-local`. Supply the same Gradle property when building, or temporarily
+must show `com.audienzz:sdk:0.3.10-local`. Supply the same Gradle property when building, or temporarily
 uncomment it in `example/android/gradle.properties` for Flutter/React Native CLI builds. Do not
 commit that override. Republish and use `--refresh-dependencies` after native edits; hot reload
 does not replace native code. A missing local artifact fails dependency resolution.
@@ -52,7 +52,7 @@ The example's ePaper screen needs an x86_64 or arm Android emulator: Flutter doe
 
 ## iOS — optional local development pod
 
-The example Podfile defaults to the published `AudienzziOSSDK` 0.4.10 (GitHub tag). To test native edits:
+The example Podfile defaults to the published `AudienzziOSSDK` 0.4.11 (GitHub tag). To test native edits:
 
 ```bash
 cd example/ios
