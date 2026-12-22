@@ -603,7 +603,7 @@ owns the ad, so these fields have no effect there. Keep the banner mounted for i
 distance is measured while it is laid out. A `ListView` disposes children beyond its `cacheExtent`
 (250 px by default), which already destroys their ads, and a kept-alive child that is not laid out
 cannot be measured; use a `Column` in a `SingleChildScrollView`, or a larger `cacheExtent`, for a
-clear distance to matter. Needs the native SDKs with the public slot hooks (not released yet).
+clear distance to matter.
 
 #### Fixed Size Banner
 The SDK uses the sizes defined in the remote configuration. Placed where the height is open (a
@@ -959,8 +959,8 @@ global key of the same name for that ad), and read when the ad is loaded. Remote
 key-values from their ad config's `targeting` object (gallery ads included). The two add up: a key
 set in both is sent with the values of both (`position: wideboard_3` from the ad config plus
 `'position': ['top']` in the app sends both values), so the app cannot replace an ad
-config value. Needs native SDKs with per-slot key-values (not yet released); older ones ignore it. See
-`docs/ad-request-targeting.md`.
+config value. Works with the native SDKs this plugin pins (per-slot key-values since iOS 0.4.9 /
+Android 0.3.8). See `docs/ad-request-targeting.md`.
 
 Global OpenRTB config
 ---------------------

@@ -104,9 +104,11 @@ every auction:
   string per ad unit instead of merging it), e.g. `department=accueil,position=wideboard_3`.
 
 Remote ads (and gallery ads) also read a top-level `targeting` object from their ad config, parsed
-in Dart (a proposed ws-sdk-config field; each value a string or a list of strings); a key from the
-app wins. Native SDKs without per-slot key-values ignore it. Whether Xandr matches its line-item
-key-values on `app.content.keywords` in app requests is not yet confirmed.
+in Dart (a proposed ws-sdk-config field; each value a string or a list of strings). The two add
+up: a key set in both is sent with the values of both, each once, so the app cannot replace an ad
+config value. Needs native SDKs iOS 0.4.9 / Android 0.3.8 or later (this plugin pins newer ones).
+Xandr matches its line-item key-values on `app.content.keywords` in app requests (confirmed
+December 2026).
 
 ## Internal extension point
 
