@@ -1,3 +1,11 @@
+## 0.3.9
+
+- **Native SDKs: iOS 0.4.13, Android 0.3.11.** iOS 0.4.12 loads a remote banner once its ad config
+  arrives if the banner was created first. iOS 0.4.13 builds against PrebidMobile 3.5.0 for SPM
+  apps; CocoaPods apps keep 3.4.1 or lower. Android 0.3.11 fixes a first-launch issue in
+  `initializeRemoteSdk`, which Flutter does not call. iOS apps update the tag in their Podfile line
+  to `0.4.13`.
+
 ## 0.3.8
 
 - **Native SDKs: iOS 0.4.11, Android 0.3.10.** Own campaigns now get `au_mediationExcl=1` whatever

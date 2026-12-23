@@ -1,6 +1,16 @@
 Audienzz SDK Flutter
 ========
 
+## What's new in 0.3.9
+
+- **Native SDKs:** iOS `0.4.13`, Android `0.3.11`. iOS apps update the tag in their Podfile line
+  (inside the `Runner` target): `pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.13'`.
+- **iOS: a remote banner created before its ad config arrived loads once it does** (native 0.4.12),
+  instead of staying empty.
+- Native 0.4.13 builds against PrebidMobile 3.5.0 for Swift Package Manager apps; CocoaPods apps
+  (Flutter) keep Prebid 3.4.1 or lower. Android 0.3.11 fixes a first-launch issue that did not
+  affect Flutter (the plugin fetches the config in Dart).
+
 ## What's new in 0.3.8
 
 - **Native SDKs:** iOS `0.4.11`, Android `0.3.10`. iOS apps update the tag in their Podfile line
@@ -40,8 +50,8 @@ Audienzz SDK Flutter
 All new ad config fields are optional; without them the defaults apply. Full list:
 [CHANGELOG](CHANGELOG.md).
 
-> **Native dependencies:** Android `com.audienzz:sdk:0.3.10` (Maven Central) and
-> iOS `AudienzziOSSDK ~> 0.4.11` (GitHub tag; CocoaPods trunk is read-only since 2026-12-02, so your
+> **Native dependencies:** Android `com.audienzz:sdk:0.3.11` (Maven Central) and
+> iOS `AudienzziOSSDK ~> 0.4.13` (GitHub tag; CocoaPods trunk is read-only since 2026-12-02, so your
 > Podfile needs one line, see [iOS: Podfile line](#ios-podfile-line)). The library and examples use these published
 > releases by default, including analytics batching, foreground/interstitial page continuity,
 > cold-start attribution and one `viewability.start` per creative.
@@ -73,7 +83,7 @@ iOS: add the SDK's GitHub tag to `ios/Podfile`, inside the `Runner` target (see
 [iOS: Podfile line](#ios-podfile-line)):
 
 ```ruby
-pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.11'
+pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.13'
 ```
 
 The examples below target **this branch’s managed APIs**. Check your package release before copying
@@ -233,7 +243,7 @@ Flutter `SafeArea` protects app content, but cannot inset Google's separate full
 See the [system-bar checks](LOCAL_TESTING.md#interstitial-status-bar-and-close-button) for limits
 and device verification.
 
-**Android release dependency:** Android `0.3.3` and newer (this bridge selects `0.3.10`) include the native
+**Android release dependency:** Android `0.3.3` and newer (this bridge selects `0.3.11`) include the native
 foreground-tracking fix for translucent Google ad activities. See
 [verification steps](LOCAL_TESTING.md#android-interstitial-return-regression).
 
@@ -302,7 +312,7 @@ CocoaPods trunk became read-only on 2026-12-02 and accepts no new versions, so `
 `Runner` target:
 
 ```ruby
-pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.11'
+pod 'AudienzziOSSDK', :git => 'https://github.com/audienzz/audienzz-ios-sdk.git', :tag => '0.4.13'
 ```
 
 When you update this package to a version that needs a newer iOS SDK, change the tag to the version
