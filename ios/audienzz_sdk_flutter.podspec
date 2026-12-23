@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'audienzz_sdk_flutter'
-  s.version          = '0.3.8'
+  s.version          = '0.3.9'
   s.summary          = 'Flutter wrapper for Audienzz Mobile SDK'
   s.description      = <<-DESC
 Flutter wrapper for Audienzz Mobile SDK
@@ -17,7 +17,7 @@ Flutter wrapper for Audienzz Mobile SDK
   s.dependency 'Google-Mobile-Ads-SDK', '~> 13.0'
   # CocoaPods trunk is read-only since 2026-12-02, so 0.4.9+ is not on trunk: the app's Podfile
   # must pin the pod to the GitHub tag (see README, "iOS: Podfile line").
-  s.dependency 'AudienzziOSSDK', '~> 0.4.11'
+  s.dependency 'AudienzziOSSDK', '~> 0.4.13'
   s.platform = :ios, '15.0'
 
   # Flutter.framework does not contain a i386 slice.
